@@ -626,7 +626,7 @@ struct EmbeddedAuthSignupClientTests {
         guard case .insufficientAuthorization(_, let offered) = authorized?.reason else {
             Issue.record("Expected continuation, got \(String(describing: authorized?.reason))"); return
         }
-        #expect(offered.contains(.signup(identifiers: [SignupIdentifier(type: type, isRequired: true)], passwordRequirement: .none)))
+        #expect(offered.contains(.signup(identifiers: [SignupIdentifier(type: type, isRequired: true)], passwordRequirement: .none, passkeyRequirement: .none)))
 
         // signup -> identify
         EmbeddedAuthSignupMockProtocol.requestHandler = { req in
@@ -655,7 +655,7 @@ struct EmbeddedAuthSignupClientTests {
         guard case .insufficientAuthorization(_, let confirmActions) = verified?.reason else {
             Issue.record("Expected continuation, got \(String(describing: verified?.reason))"); return
         }
-        #expect(confirmActions == [.confirmSignup(password: nil)])
+        #expect(confirmActions == [.confirmSignup(password: nil, passkey: nil)])
 
         // confirm signup -> credentials
         EmbeddedAuthSignupMockProtocol.requestHandler = { req in
@@ -727,7 +727,7 @@ struct EmbeddedAuthSignupClientTests {
         }
         #expect(offered.contains(.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true),
                                                        SignupIdentifier(type: .phone, isRequired: true)],
-                                                       passwordRequirement: .none)))
+                                                       passwordRequirement: .none, passkeyRequirement: .none)))
 
         respond(session: "sess_2", [identifyEmailAction, identifyPhoneAction])
         _ = try? await sut.signup().start()
@@ -805,7 +805,7 @@ struct EmbeddedAuthSignupClientTests {
         }
         #expect(offered.contains(.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true),
                                                        SignupIdentifier(type: .phone, isRequired: false)],
-                                                       passwordRequirement: .none)))
+                                                       passwordRequirement: .none, passkeyRequirement: .none)))
 
         respond(session: "sess_2", [identifyEmailAction, identifyPhoneAction])
         _ = try? await sut.signup().start()
@@ -821,7 +821,7 @@ struct EmbeddedAuthSignupClientTests {
         guard case .insufficientAuthorization(_, let afterVerify) = verified?.reason else {
             Issue.record("Expected continuation, got \(String(describing: verified?.reason))"); return
         }
-        #expect(afterVerify == [.identifyPhone, .confirmSignup(password: nil)])
+        #expect(afterVerify == [.identifyPhone, .confirmSignup(password: nil, passkey: nil)])
 
         // Skip the phone number and confirm.
         EmbeddedAuthSignupMockProtocol.requestHandler = { req in

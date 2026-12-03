@@ -329,6 +329,89 @@ class SensitiveDataRedactorSpec: QuickSpec {
                     expect(result).to(contain("<REDACTED>"))
                     expect(result).to(contain("login.example.com"))
                 }
+
+                it("should redact the passkey registration and everything inside it") {
+                    let json = """
+                    {
+                        "action": "action:signup:confirm:v1",
+                        "passkey": {
+                            "id": "credential-id-value",
+                            "response": {
+                                "clientDataJSON": "client-data-value",
+                                "attestationObject": "attestation-value"
+                            }
+                        }
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).to(contain("<REDACTED>"))
+                    expect(result).toNot(contain("credential-id-value"))
+                    expect(result).toNot(contain("client-data-value"))
+                    expect(result).toNot(contain("attestation-value"))
+                    expect(result).to(contain("action:signup:confirm:v1"))
+                }
+
+                it("should redact the user of a sign-up passkey offer and keep the relying party") {
+                    let json = """
+                    {
+                        "next": [{
+                            "action": "action:signup:confirm:v1",
+                            "authn_params_public_key": {
+                                "challenge": "challenge-value",
+                                "rp": { "id": "login.example.com", "name": "Example" },
+                                "user": { "id": "user-handle-value", "name": "user-name-value", "displayName": "display-name-value" },
+                                "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+                                "timeout": 900000
+                            }
+                        }]
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("challenge-value"))
+                    expect(result).toNot(contain("user-handle-value"))
+                    expect(result).toNot(contain("user-name-value"))
+                    expect(result).toNot(contain("display-name-value"))
+                    expect(result).to(contain("login.example.com"))
+                    expect(result).to(contain("public-key"))
+                    expect(result).to(contain("900000"))
+                }
+
+                it("should keep a user object outside a passkey offer") {
+                    let json = """
+                    { "user": { "name": "visible-user-name" } }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).to(contain("visible-user-name"))
+                }
+
+                it("should keep the passkey requirement of a sign-up offer") {
+                    let json = """
+                    {
+                        "action": "action:signup:v1",
+                        "authentication_methods": { "password": { "required": true }, "passkey": { "required": false } }
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("<REDACTED>"))
+                    expect(result).to(contain("\"passkey\""))
+                    expect(result).to(contain("\"password\""))
+                    expect(result).to(contain("\"required\""))
+                }
             }
         }
     }

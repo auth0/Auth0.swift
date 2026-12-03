@@ -117,6 +117,25 @@ private final class Delivery<Value: Sendable>: @unchecked Sendable {
     }
 }
 
+/// Whether a client had been released at the moment the server's answer was sent, if the answer was ever sent. It is
+/// written on the URLProtocol thread and read by the test.
+private final class ReleaseObservation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var released: Bool?
+
+    var clientWasReleased: Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return released
+    }
+
+    func record(clientWasReleased: Bool) {
+        lock.lock()
+        released = clientWasReleased
+        lock.unlock()
+    }
+}
+
 /// The steps that complete the flow with an `authorization_code`, which is then exchanged at `/oauth/token`.
 private let completingStepNames = ["verifyOtp", "verifyPassword", "verifyOob", "confirmRecoveryCode", "confirmSignup", "confirmSignupWithPassword"]
 
@@ -447,6 +466,37 @@ struct EmbeddedAuthPKCETests {
             return
         }
         #expect(error.info["error"] as? String == "insufficient_authorization")
+    }
+
+    @Test func anExchangeThatOutlivesItsClientStillDeliversTheCredentials() async throws {
+        weak var released: Auth0EmbeddedAuth?
+        let delivery = Delivery<Credentials>()
+        let observation = ReleaseObservation()
+        do {
+            let client = try #require(makeClient() as? Auth0EmbeddedAuth)
+            released = client
+            _ = await startFlow(client)
+            EmbeddedAuthPKCEMockProtocol.requestHandler = { req in
+                if isTokenRequest(req) {
+                    // Hold the token answer until the client has been released, and note whether it was.
+                    for _ in 0..<100 where released != nil { Thread.sleep(forTimeInterval: 0.02) }
+                    observation.record(clientWasReleased: released == nil)
+                    return (response(status: 200), credentials())
+                }
+                return (response(status: 200), json(["authorization_code": "auth0_ac_code"]))
+            }
+            client.verifyOtp("123456", type: .oob).start { delivery.deliver($0) }
+        }
+        await delivery.waitUntilDelivered()
+
+        // The exchange must not keep its client alive while it waits for the server.
+        #expect(observation.clientWasReleased == true, "The client was still alive when the token answer was sent.")
+        // There is no session left to clear, but the caller still gets the credentials the server issued.
+        guard case .success(let credentials)? = delivery.result else {
+            Issue.record("The exchange never delivered an answer.")
+            return
+        }
+        #expect(credentials.accessToken == "at")
     }
 
     @Test func networkFailureOnIntermediateStepKeepsTheVerifier() async throws {

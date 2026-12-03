@@ -185,7 +185,7 @@ private func reachConfirm(_ client: EmbeddedAuth,
 
 /// The password description of the first `confirmSignup` entry.
 private func passwordOffer(in actions: [NextAction]) -> SignupPassword? {
-    for case .confirmSignup(let password) in actions { return password }
+    for case .confirmSignup(let password, _) in actions { return password }
     return nil
 }
 
@@ -395,7 +395,7 @@ struct EmbeddedAuthPasswordSignupClientTests {
                                          confirm: confirmAction(options: ["min_length": 10, "character_types": ["upper", "uppercase", "special"]]))
         let expected = SignupPassword(isRequired: true,
                                       complexity: SignupPasswordComplexity(minLength: 10, characterTypes: [.uppercase, .special]))
-        #expect(actions == [.confirmSignup(password: expected)])
+        #expect(actions == [.confirmSignup(password: expected, passkey: nil)])
     }
 
     @Test func aNewAuthorizeResetsWhatWasLearnedAboutThePassword() async {
@@ -516,7 +516,7 @@ struct EmbeddedAuthPasswordSignupClientTests {
         }
         let info = continuationInfo(error)
         #expect(info?.sub == "passwordNotAccepted")
-        #expect(info?.actions == [.confirmSignup(password: nil)])
+        #expect(info?.actions == [.confirmSignup(password: nil, passkey: nil)])
 
         nonisolated(unsafe) var body: [String: Any] = [:]
         Mock.requestHandler = { req in
@@ -776,7 +776,7 @@ struct EmbeddedAuthPasswordSignupClientTests {
     @Test func aConnectionWithoutAPasswordIsConfirmedWithoutOne() async throws {
         let sut = makeClient()
         let actions = await reachConfirm(sut, offer: .noPassword, confirm: confirmAction(options: nil))
-        #expect(actions == [.confirmSignup(password: nil)])
+        #expect(actions == [.confirmSignup(password: nil, passkey: nil)])
 
         nonisolated(unsafe) var keys: Set<String> = []
         Mock.requestHandler = { req in

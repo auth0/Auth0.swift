@@ -827,12 +827,12 @@ import Foundation
 
     @Test func reasonParsesSignupWithRequiredEmail() {
         let actions = signupActions([["action": "action:signup:v1", "identifiers": ["email": ["required": true]]]])
-        #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true)], passwordRequirement: .none)])
+        #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true)], passwordRequirement: .none, passkeyRequirement: .none)])
     }
 
     @Test func reasonParsesSignupWithOptionalPhone() {
         let actions = signupActions([["action": "action:signup:v1", "identifiers": ["phone_number": ["required": false]]]])
-        #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .phone, isRequired: false)], passwordRequirement: .none)])
+        #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .phone, isRequired: false)], passwordRequirement: .none, passkeyRequirement: .none)])
     }
 
     @Test func reasonParsesSignupWithBothIdentifiersInAFixedOrder() {
@@ -841,7 +841,7 @@ import Foundation
         for _ in 0..<20 {
             let actions = signupActions([["action": "action:signup:v1", "identifiers": identifiers]])
             #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true),
-                                                      SignupIdentifier(type: .phone, isRequired: false)], passwordRequirement: .none)])
+                                                      SignupIdentifier(type: .phone, isRequired: false)], passwordRequirement: .none, passkeyRequirement: .none)])
         }
     }
 
@@ -857,7 +857,7 @@ import Foundation
 
     @Test func reasonKeepsSignupWithOnlyUnknownIdentifierKeys() {
         let actions = signupActions([["action": "action:signup:v1", "identifiers": ["username": ["required": true]]]])
-        #expect(actions == [.signup(identifiers: [], passwordRequirement: .none)])
+        #expect(actions == [.signup(identifiers: [], passwordRequirement: .none, passkeyRequirement: .none)])
     }
 
     @Test func reasonIgnoresUnknownSignupIdentifierKeysNextToKnownOnes() {
@@ -865,7 +865,7 @@ import Foundation
             "action": "action:signup:v1",
             "identifiers": ["username": ["required": true], "email": ["required": true]]
         ]])
-        #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true)], passwordRequirement: .none)])
+        #expect(actions == [.signup(identifiers: [SignupIdentifier(type: .email, isRequired: true)], passwordRequirement: .none, passkeyRequirement: .none)])
     }
 
     @Test func reasonSkipsSignupIdentifierWhoseRequiredFlagIsMissingOrNotABoolean() {
@@ -873,20 +873,20 @@ import Foundation
             "action": "action:signup:v1",
             "identifiers": ["email": [String: Any](), "phone_number": ["required": true]]
         ]])
-        #expect(missing == [.signup(identifiers: [SignupIdentifier(type: .phone, isRequired: true)], passwordRequirement: .none)])
+        #expect(missing == [.signup(identifiers: [SignupIdentifier(type: .phone, isRequired: true)], passwordRequirement: .none, passkeyRequirement: .none)])
 
         let notABool = signupActions([[
             "action": "action:signup:v1",
             "identifiers": ["email": ["required": "true"], "phone_number": ["required": true]]
         ]])
-        #expect(notABool == [.signup(identifiers: [SignupIdentifier(type: .phone, isRequired: true)], passwordRequirement: .none)])
+        #expect(notABool == [.signup(identifiers: [SignupIdentifier(type: .phone, isRequired: true)], passwordRequirement: .none, passkeyRequirement: .none)])
 
         let notAnObject = signupActions([["action": "action:signup:v1", "identifiers": ["email": true]]])
-        #expect(notAnObject == [.signup(identifiers: [], passwordRequirement: .none)])
+        #expect(notAnObject == [.signup(identifiers: [], passwordRequirement: .none, passkeyRequirement: .none)])
     }
 
     @Test func reasonParsesConfirmSignup() {
-        #expect(signupActions([["action": "action:signup:confirm:v1"]]) == [.confirmSignup(password: nil)])
+        #expect(signupActions([["action": "action:signup:confirm:v1"]]) == [.confirmSignup(password: nil, passkey: nil)])
     }
 
     @Test func reasonTreatsAnotherSignupVersionAsUnknown() {
@@ -901,7 +901,7 @@ import Foundation
         if let description { info["error_description"] = description }
         let reason = EmbeddedAuthError(info: info, statusCode: status).reason
         guard case .insufficientAuthorization(let sub, let actions) = reason else { return nil }
-        #expect(actions == [.confirmSignup(password: nil)])
+        #expect(actions == [.confirmSignup(password: nil, passkey: nil)])
         return String(describing: sub)
     }
 
@@ -943,15 +943,15 @@ import Foundation
     private let requiredEmail = SignupIdentifier(type: .email, isRequired: true)
 
     @Test func reasonReadsTheSignupPasswordRequirement() {
-        #expect(signupOffer(nil) == [.signup(identifiers: [requiredEmail], passwordRequirement: .none)])
-        #expect(signupOffer(["password": ["required": true]]) == [.signup(identifiers: [requiredEmail], passwordRequirement: .required)])
-        #expect(signupOffer(["password": ["required": false]]) == [.signup(identifiers: [requiredEmail], passwordRequirement: .optional)])
+        #expect(signupOffer(nil) == [.signup(identifiers: [requiredEmail], passwordRequirement: .none, passkeyRequirement: .none)])
+        #expect(signupOffer(["password": ["required": true]]) == [.signup(identifiers: [requiredEmail], passwordRequirement: .required, passkeyRequirement: .none)])
+        #expect(signupOffer(["password": ["required": false]]) == [.signup(identifiers: [requiredEmail], passwordRequirement: .optional, passkeyRequirement: .none)])
     }
 
     @Test func reasonTreatsAnUnreadablePasswordRequirementAsNoneAndKeepsTheIdentifiers() {
-        let none = [NextAction.signup(identifiers: [requiredEmail], passwordRequirement: .none)]
+        let none = [NextAction.signup(identifiers: [requiredEmail], passwordRequirement: .none, passkeyRequirement: .none)]
         // A sibling method this SDK does not know, without a password key.
-        #expect(signupOffer(["passkey": ["required": true]]) == none)
+        #expect(signupOffer(["webauthn": ["required": true]]) == none)
         #expect(signupOffer(["password": ["required": "true"]]) == none)
         #expect(signupOffer(["password": [String: Any]()]) == none)
         #expect(signupOffer(["password": true]) == none)
@@ -961,8 +961,8 @@ import Foundation
     }
 
     @Test func reasonReadsThePasswordRequirementNextToAnUnknownSibling() {
-        let offer = signupOffer(["passkey": ["required": true], "password": ["required": false]])
-        #expect(offer == [.signup(identifiers: [requiredEmail], passwordRequirement: .optional)])
+        let offer = signupOffer(["webauthn": ["required": true], "password": ["required": false]])
+        #expect(offer == [.signup(identifiers: [requiredEmail], passwordRequirement: .optional, passkeyRequirement: .none)])
     }
 
     // MARK: - password sign-up: confirm entry
@@ -986,35 +986,35 @@ import Foundation
     }
 
     @Test func reasonParsesConfirmSignupWithoutPasswordOptions() {
-        #expect(confirmActions(nil) == [.confirmSignup(password: nil)])
+        #expect(confirmActions(nil) == [.confirmSignup(password: nil, passkey: nil)])
     }
 
     @Test func reasonParsesConfirmSignupWithFullPasswordOptions() {
         let options: [String: Any] = ["min_length": 12, "character_types": ["lowercase", "uppercase", "number", "special"]]
         let complexity = SignupPasswordComplexity(minLength: 12, characterTypes: [.lowercase, .uppercase, .number, .special])
-        #expect(confirmActions(options) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))])
+        #expect(confirmActions(options) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: nil)])
     }
 
     @Test func reasonParsesPasswordOptionsWithoutCharacterTypes() {
         let complexity = SignupPasswordComplexity(minLength: 8, characterTypes: [])
-        #expect(confirmActions(["min_length": 8]) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))])
+        #expect(confirmActions(["min_length": 8]) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: nil)])
     }
 
     @Test func reasonLeavesOutUnknownCharacterTypes() {
         let complexity = SignupPasswordComplexity(minLength: 8, characterTypes: [.number, .special])
         let options: [String: Any] = ["min_length": 8, "character_types": ["number", "emoji", 5, "special", "Number"]]
-        #expect(confirmActions(options) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))])
+        #expect(confirmActions(options) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: nil)])
     }
 
     @Test func reasonRemovesDuplicateCharacterTypesKeepingTheOrder() {
         let complexity = SignupPasswordComplexity(minLength: 8, characterTypes: [.special, .number, .lowercase])
         let options: [String: Any] = ["min_length": 8, "character_types": ["special", "number", "special", "lowercase", "number"]]
-        #expect(confirmActions(options) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))])
+        #expect(confirmActions(options) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: nil)])
     }
 
     @Test func reasonTreatsCharacterTypesThatAreNotAnArrayAsEmpty() {
         let complexity = SignupPasswordComplexity(minLength: 8, characterTypes: [])
-        let expected = [NextAction.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))]
+        let expected = [NextAction.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: nil)]
         #expect(confirmActions(["min_length": 8, "character_types": "number"]) == expected)
         #expect(confirmActions(["min_length": 8, "character_types": ["number": true]]) == expected)
     }
@@ -1045,11 +1045,11 @@ import Foundation
 
     @Test func reasonDoesNotRangeCheckMinLength() {
         let complexity = SignupPasswordComplexity(minLength: 0, characterTypes: [])
-        #expect(confirmActions(["min_length": 0]) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))])
+        #expect(confirmActions(["min_length": 0]) == [.confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: nil)])
     }
 
     @Test func reasonLeavesTheRequiredFlagToTheClient() {
-        guard case .confirmSignup(let password)? = confirmActions(["min_length": 8])?.first else {
+        guard case .confirmSignup(let password, _)? = confirmActions(["min_length": 8])?.first else {
             Issue.record("Expected .confirmSignup"); return
         }
         #expect(password?.isRequired == false)
