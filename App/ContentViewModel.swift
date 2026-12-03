@@ -57,6 +57,11 @@ final class ContentViewModel: ObservableObject {
     private var isSigningUp = false
     /// Whether the user started the flow with the passkey button, so a passkey offer is shown before the identify steps.
     private var prefersPasskey = false
+    /// Whether the user started the sign-up with the passkey button, so the confirmation screen says when the server
+    /// didn't offer a passkey.
+    @Published private(set) var passkeySignupRequested = false
+    /// Whether the sign-up offer announced a passkey, so a passkey sign-up can be planned before the confirmation step.
+    @Published private(set) var signupPasskeyRequirement: CredentialRequirement = .none
     private var pollTask: Task<Void, Never>?
 
     private static let minPollIntervalMs = 1_000
@@ -88,6 +93,7 @@ final class ContentViewModel: ObservableObject {
         clearFlowState()
         isSigningUp = signingUp
         prefersPasskey = usingPasskey && !signingUp
+        passkeySignupRequested = usingPasskey && signingUp
         embeddedAuthUIState = .initial
         do {
             _ = try await embeddedAuthClient.authorize(connection: connection,
@@ -356,6 +362,14 @@ final class ContentViewModel: ObservableObject {
         signupIdentifiers.first { $0.type == type }.map { !$0.isRequired } ?? false
     }
 
+    /// Whether the confirmation also offers a passkey this device can create, so the other path reads as the alternative.
+    var offersPasskeySignup: Bool {
+        #if PASSKEYS_PLATFORM
+        if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) { return offeredPasskeyRegistration != nil }
+        #endif
+        return false
+    }
+
     /// Whether the server lets the user finish sign-up now. That is how an optional identifier is skipped:
     /// the server only offers `confirmSignup` once every required identifier is verified.
     var canCompleteSignup: Bool {
@@ -419,6 +433,66 @@ final class ContentViewModel: ObservableObject {
             attemptError = "Passkey sign-in failed: \(error.localizedDescription)"
         }
         isLoading = false
+    }
+
+    /// The passkey the latest continuation offers to create for the new account, if the server made one.
+    var offeredPasskeyRegistration: PasskeyCreationOptions? {
+        // The demo builds the system request from `options`. `requestJson` is for apps with their own WebAuthn code.
+        for case .confirmSignup(_, let passkey?) in availableActions { return passkey.options }
+        return nil
+    }
+
+    /// Shows the system sheet that creates a passkey for `options`, then finishes the sign-up with it. The passkey
+    /// replaces the password: the server ignores a password sent along with it.
+    @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+    func confirmSignup(creatingPasskeyFor options: PasskeyCreationOptions) async {
+        isLoading = true
+        attemptError = nil
+        defer { isLoading = false }
+
+        let registration: ASAuthorizationPlatformPublicKeyCredentialRegistration
+        do {
+            let sheet = passkeySheet as? PasskeySheet ?? PasskeySheet()
+            passkeySheet = sheet
+            registration = try await sheet.registration(for: options)
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            attemptError = "Creating the passkey was cancelled. Try again, or complete the sign-up without a passkey."
+            return
+        } catch {
+            attemptError = "Creating the passkey failed: \(error.localizedDescription)"
+            return
+        }
+
+        do {
+            let credentials = try await embeddedAuthClient.confirmSignup(passkey: registration).start()
+            finish(with: credentials)
+        } catch let error as EmbeddedAuthError {
+            // The passkey is on the device whatever the error was: remove it before the user tries again.
+            await removeLeftoverPasskey(registration, relyingPartyId: options.relyingPartyId)
+            if case .network = error.reason {
+                attemptError = "A network error occurred. Check your connection and try again."
+            } else {
+                handle(embeddedAuthError: error)
+            }
+        } catch {
+            await removeLeftoverPasskey(registration, relyingPartyId: options.relyingPartyId)
+            embeddedAuthUIState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Asks the system to remove a passkey the server didn't accept. Before iOS 26.0, macOS 26.0 and visionOS 26.0 an app
+    /// can't, so the passkey stays until the user deletes it in the Passwords settings.
+    @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+    private func removeLeftoverPasskey(_ registration: ASAuthorizationPlatformPublicKeyCredentialRegistration,
+                                       relyingPartyId: String) async {
+        if #available(iOS 26.2, macOS 26.2, visionOS 26.2, *) {
+            try? await ASCredentialDataManager().reportUnknownPublicKeyCredential(relyingPartyIdentifier: relyingPartyId,
+                                                                                  credentialID: registration.credentialID)
+        } else if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
+            // The same report on 26.0 and 26.1, where it is on `ASCredentialUpdater`. Version 26.2 deprecated that type.
+            try? await ASCredentialUpdater().reportUnknownPublicKeyCredential(relyingPartyIdentifier: relyingPartyId,
+                                                                              credentialID: registration.credentialID)
+        }
     }
     #endif
 
@@ -630,6 +704,8 @@ private extension ContentViewModel {
         signupIdentifiers = []
         isSigningUp = false
         prefersPasskey = false
+        passkeySignupRequested = false
+        signupPasskeyRequirement = .none
     }
 
     func startPolling(initialIntervalMs: Int) {
@@ -757,8 +833,9 @@ private extension ContentViewModel {
             usePhoneIdentifier = pending == .phone
         }
         // Only the first response lists the sign-up identifiers, so keep them for the rest of the flow.
-        for case .signup(let identifiers, _) in nextActions {
+        for case .signup(let identifiers, _, let passkeyRequirement) in nextActions {
             signupIdentifiers = identifiers
+            signupPasskeyRequirement = passkeyRequirement
         }
         switch reason {
         case .invalidCode:
@@ -776,6 +853,8 @@ private extension ContentViewModel {
         #if PASSKEYS_PLATFORM
         case .invalidPasskey:
             attemptError = "That passkey couldn't be verified. Please try again."
+        case .passkeyRegistrationFailed:
+            attemptError = "The passkey couldn't be registered. Try again, or complete the sign-up without a passkey."
         #endif
         default:
             attemptError = nil
@@ -843,7 +922,8 @@ private extension ContentViewModel {
             embeddedAuthUIState = .verifyRecoveryCode
         case .confirmRecoveryCode(let newCode):
             embeddedAuthUIState = .confirmRecoveryCode(newCode: newCode)
-        case .confirmSignup(let signupPassword):
+        case .confirmSignup(let signupPassword, _):
+            // The passkey offer is shown on the same screen, see `offeredPasskeyRegistration`.
             // The field is empty on every visit, so a rejected password is never shown again.
             password = ""
             embeddedAuthUIState = .confirmSignup(password: signupPassword)
@@ -913,17 +993,36 @@ private extension NextAction {
 #if PASSKEYS_PLATFORM
 // MARK: - Passkey sheet
 
-/// Wraps `ASAuthorizationController` so the passkey assertion can be awaited.
+/// Wraps `ASAuthorizationController` so the passkey assertion or registration can be awaited.
 @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
 @MainActor
 final class PasskeySheet: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
-    private var continuation: CheckedContinuation<ASAuthorizationPlatformPublicKeyCredentialAssertion, Error>?
+    private var continuation: CheckedContinuation<any ASAuthorizationCredential, Error>?
     private var controller: ASAuthorizationController?
 
     func assertion(for options: PasskeyRequestOptions) async throws -> ASAuthorizationPlatformPublicKeyCredentialAssertion {
+        guard let assertion = try await perform(options.assertionRequest()) as? ASAuthorizationPlatformPublicKeyCredentialAssertion else {
+            throw ASAuthorizationError(.failed)
+        }
+        return assertion
+    }
+
+    func registration(for options: PasskeyCreationOptions) async throws -> ASAuthorizationPlatformPublicKeyCredentialRegistration {
+        guard let registration = try await perform(options.registrationRequest()) as? ASAuthorizationPlatformPublicKeyCredentialRegistration else {
+            throw ASAuthorizationError(.failed)
+        }
+        return registration
+    }
+
+    private func perform(_ request: ASAuthorizationRequest) async throws -> any ASAuthorizationCredential {
         try await withCheckedThrowingContinuation { continuation in
+            // Only one ceremony at a time: end a pending one first, so its caller never waits forever.
+            if let pending = self.continuation {
+                self.continuation = nil
+                pending.resume(throwing: CancellationError())
+            }
             self.continuation = continuation
-            let controller = ASAuthorizationController(authorizationRequests: [options.assertionRequest()])
+            let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
             self.controller = controller
@@ -933,15 +1032,14 @@ final class PasskeySheet: NSObject, ASAuthorizationControllerDelegate, ASAuthori
 
     func authorizationController(controller: ASAuthorizationController,
                                  didCompleteWithAuthorization authorization: ASAuthorization) {
-        if let assertion = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion {
-            continuation?.resume(returning: assertion)
-        } else {
-            continuation?.resume(throwing: ASAuthorizationError(.failed))
-        }
+        // A ceremony replaced by a newer one must not resume the newer one's continuation.
+        guard controller === self.controller else { return }
+        continuation?.resume(returning: authorization.credential)
         continuation = nil
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        guard controller === self.controller else { return }
         continuation?.resume(throwing: error)
         continuation = nil
     }
@@ -973,6 +1071,25 @@ private extension PasskeyRequestOptions {
         }
         request.allowedCredentials = allowedCredentialIds.map {
             ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
+        }
+        return request
+    }
+}
+
+@available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+private extension PasskeyCreationOptions {
+    /// Example helper: builds the platform passkey registration request from the options the server sent.
+    func registrationRequest() -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest {
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: relyingPartyId)
+        let request = provider.createCredentialRegistrationRequest(challenge: challengeData, name: userName, userID: userId)
+        request.displayName = userDisplayName
+        switch userVerification {
+        case .required:
+            request.userVerificationPreference = .required
+        case .discouraged:
+            request.userVerificationPreference = .discouraged
+        case .preferred, nil:
+            request.userVerificationPreference = .preferred
         }
         return request
     }

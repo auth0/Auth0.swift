@@ -9,7 +9,22 @@ struct SensitiveDataRedactor {
         "authorization_code", "otp", "code", "new_code", "recovery_code",
         "password", "mfa_token", "oob_code", "binding_code",
         "code_verifier", "subject_token", "verification",
-        "authn_response", "challenge"
+        "authn_response", "challenge", "passkey"
+    ]
+
+    /// Keys that are redacted only inside an object under a given key, because the same name is harmless elsewhere.
+    ///
+    /// The `user` of a passkey offer holds the user handle, the name (usually the email) and the display name.
+    private static let scopedSensitiveKeys: [String: Set<String>] = [
+        "authn_params_public_key": ["user"]
+    ]
+
+    /// Keys that are never redacted inside an object under a given key, because there they hold no secret.
+    ///
+    /// `authentication_methods.password` and `authentication_methods.passkey` of a sign-up offer only say whether
+    /// that credential is required.
+    private static let scopedSafeKeys: [String: Set<String>] = [
+        "authentication_methods": ["password", "passkey"]
     ]
 
     /// Redacts sensitive fields from a JSON body (request or response).
@@ -40,13 +55,15 @@ struct SensitiveDataRedactor {
         }
     }
 
-    private static func redactDictionary(_ dict: [String: Any]) -> [String: Any] {
+    private static func redactDictionary(_ dict: [String: Any], parentKey: String? = nil) -> [String: Any] {
         var result = dict
+        let scopedSensitive = parentKey.flatMap { scopedSensitiveKeys[$0] } ?? []
+        let scopedSafe = parentKey.flatMap { scopedSafeKeys[$0] } ?? []
         for (key, value) in result {
-            if sensitiveKeys.contains(key) {
+            if (sensitiveKeys.contains(key) && !scopedSafe.contains(key)) || scopedSensitive.contains(key) {
                 result[key] = "<REDACTED>"
             } else if let nested = value as? [String: Any] {
-                result[key] = redactDictionary(nested)
+                result[key] = redactDictionary(nested, parentKey: key)
             } else if let array = value as? [Any] {
                 result[key] = redactArray(array)
             }

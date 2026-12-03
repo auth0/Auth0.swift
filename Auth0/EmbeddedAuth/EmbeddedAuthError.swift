@@ -118,6 +118,8 @@ public extension EmbeddedAuthError {
         #if PASSKEYS_PLATFORM
         case (_, "insufficient_authorization", "invalid_passkey"):
             return .insufficientAuthorization(reason: .invalidPasskey, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "passkey_registration_failed"):
+            return .insufficientAuthorization(reason: .passkeyRegistrationFailed, nextActions: parsedNextActions)
         #endif
         case (_, "insufficient_authorization", _):
             return .insufficientAuthorization(reason: .none, nextActions: parsedNextActions)
@@ -154,6 +156,28 @@ public extension EmbeddedAuthError {
         default:
             return isNetworkError ? .network : .unknown
         }
+    }
+
+}
+
+// MARK: - Unreadable offers
+
+extension EmbeddedAuthError {
+
+    /// Whether `next` has a confirm-sign-up entry with a passkey offer the SDK can't read, so that entry reaches the app
+    /// without its passkey. Always `false` where `confirmSignup(passkey:)` isn't available, because no offer is read.
+    var hasUnreadableSignupPasskeyOffer: Bool {
+        #if PASSKEYS_PLATFORM
+        guard #available(iOS 16.6, macOS 13.5, visionOS 1.0, *),
+              let nextArray = info["next"] as? [[String: Any]] else { return false }
+        return nextArray.contains { entry in
+            entry["action"] as? String == EmbeddedAction.confirmSignup.rawValue
+                && entry["authn_params_public_key"] != nil
+                && Self.signupPasskeyOffer(in: entry) == nil
+        }
+        #else
+        return false
+        #endif
     }
 
 }
@@ -205,7 +229,8 @@ private extension EmbeddedAuthError {
             case .signup:
                 guard let identifiers = entry["identifiers"] as? [String: Any] else { return nil }
                 return .signup(identifiers: Self.signupIdentifiers(from: identifiers),
-                               passwordRequirement: Self.passwordRequirement(from: entry))
+                               passwordRequirement: Self.credentialRequirement(of: "password", in: entry),
+                               passkeyRequirement: Self.credentialRequirement(of: "passkey", in: entry))
             case .confirmSignup:
                 return confirmSignupAction(from: entry)
             #if PASSKEYS_PLATFORM
@@ -221,30 +246,50 @@ private extension EmbeddedAuthError {
         }
     }
 
-    /// Reads `authentication_methods.password.required` of a sign-up entry.
+    /// Reads `authentication_methods.<method>.required` of a sign-up entry, where `method` is `password` or `passkey`.
     ///
-    /// Anything the SDK cannot read as a boolean flag on a `password` object means the connection does not collect
-    /// a password.
-    static func passwordRequirement(from entry: [String: Any]) -> CredentialRequirement {
+    /// Anything the SDK cannot read as a boolean flag on an object for `method` means the connection does not collect
+    /// that credential.
+    static func credentialRequirement(of method: String, in entry: [String: Any]) -> CredentialRequirement {
         guard let methods = entry["authentication_methods"] as? [String: Any],
-              let password = methods["password"] as? [String: Any],
-              let isRequired = password["required"] as? Bool else { return .none }
+              let details = methods[method] as? [String: Any],
+              let isRequired = details["required"] as? Bool else { return .none }
         return isRequired ? .required : .optional
     }
 
     /// Maps a confirm-sign-up entry.
     ///
-    /// Without `password_complexity_options` the connection does not collect a password. Options that cannot be read
-    /// (not an object, or no integer `min_length`) drop the entry, like any other entry the SDK cannot parse.
+    /// The password and the passkey are read independently. Without `password_complexity_options` the connection does
+    /// not collect a password; options that cannot be read (not an object, or no integer `min_length`) give no password
+    /// either. The passkey offer is read from `authn_params_public_key`, see ``signupPasskeyOffer(in:)``. The entry is
+    /// dropped, like any other entry the SDK cannot parse, only when the password options can't be read and there is no
+    /// usable passkey offer, so the app never shows a confirm step without the password field the connection needs.
     func confirmSignupAction(from entry: [String: Any]) -> NextAction? {
-        guard let rawOptions = entry["password_complexity_options"] else { return .confirmSignup(password: nil) }
+        let passkey = Self.signupPasskeyOffer(in: entry)
+        guard let rawOptions = entry["password_complexity_options"] else {
+            return .confirmSignup(password: nil, passkey: passkey)
+        }
         guard let options = rawOptions as? [String: Any],
-              let minLength = options["min_length"] as? Int else { return nil }
+              let minLength = options["min_length"] as? Int else {
+            return passkey.map { .confirmSignup(password: nil, passkey: $0) }
+        }
         let complexity = SignupPasswordComplexity(minLength: minLength,
                                                   characterTypes: Self.characterTypes(from: options))
         // The server does not repeat whether the password is required at the confirm step. The client that runs the flow
         // knows it from the sign-up offer, and corrects the flag in `updateSessionFromFailure(_:verifier:)`.
-        return .confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity))
+        return .confirmSignup(password: SignupPassword(isRequired: false, complexity: complexity), passkey: passkey)
+    }
+
+    /// The passkey offer of a confirm-sign-up entry, or `nil` when there is none, when it is malformed, or where
+    /// `confirmSignup(passkey:)` isn't available.
+    static func signupPasskeyOffer(in entry: [String: Any]) -> SignupPasskeyOffer? {
+        #if PASSKEYS_PLATFORM
+        guard #available(iOS 16.6, macOS 13.5, visionOS 1.0, *),
+              let json = entry["authn_params_public_key"] as? [String: Any] else { return nil }
+        return SignupPasskeyOffer(json: json)
+        #else
+        return nil
+        #endif
     }
 
     /// Reads `character_types`, leaving out unknown values and duplicates and keeping the server's order.
