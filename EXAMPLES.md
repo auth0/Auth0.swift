@@ -53,6 +53,7 @@ Each feature lives in its own file under [`examples/`](examples).
 - [Sign up with a password](examples/embedded-auth.md#sign-up-with-a-password)
 - [Sign up with a passkey](examples/embedded-auth.md#sign-up-with-a-passkey)
 - [MFA flows](examples/embedded-auth.md#mfa-flows)
+- [MFA enrollment](examples/embedded-auth.md#mfa-enrollment)
 - [Error handling during the flow](examples/embedded-auth.md#error-handling-during-the-flow)
 
 ## [MFA API (iOS / macOS / tvOS / watchOS / visionOS)](examples/mfa-api.md)
