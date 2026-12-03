@@ -1,5 +1,12 @@
 # Change Log
 
+## [4.0.0-beta.5](https://github.com/auth0/Auth0.swift/tree/4.0.0-beta.5) (2026-12-03)
+[Full Changelog](https://github.com/auth0/Auth0.swift/compare/4.0.0-beta.4...4.0.0-beta.5)
+
+**Added**
+- feat(embedded-auth): add passkey sign-up [\#1342](https://github.com/auth0/Auth0.swift/pull/1342) ([NandanPrabhu](https://github.com/NandanPrabhu))
+- feat(embedded-auth): add PKCE to embedded authorize [\#1338](https://github.com/auth0/Auth0.swift/pull/1338) ([NandanPrabhu](https://github.com/NandanPrabhu))
+
 ## [4.0.0-beta.4](https://github.com/auth0/Auth0.swift/tree/4.0.0-beta.4) (2026-11-24)
 [Full Changelog](https://github.com/auth0/Auth0.swift/compare/4.0.0-beta.3...4.0.0-beta.4)
 
