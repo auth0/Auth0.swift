@@ -304,10 +304,138 @@ struct ContentView: View {
                     .disabled(viewModel.isLoading || viewModel.recoveryCode.isEmpty)
                     alternativeActionButtons
 
+                case .enrollSecondFactor:
+                    Text("Set up a second factor")
+                        .font(.headline)
+                    Text("This account needs a second factor to finish signing in. Choose one to set up.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    if let attemptError = viewModel.attemptError {
+                        Text(attemptError)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                    ForEach(Array(viewModel.enrollmentChoices.enumerated()), id: \.offset) { _, action in
+                        Button {
+                            Task { await viewModel.startEnrollment(of: action) }
+                        } label: {
+                            Text(enrollmentTitle(for: action))
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(viewModel.isLoading)
+                    }
+
+                case .confirmTotp(let uri, let secret):
+                    Text("Scan this QR code with your authenticator app, then enter the code it shows.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    QRCodeView(text: uri)
+                        .frame(maxWidth: .infinity)
+                    if let secret {
+                        Text("Can't scan it? Enter this key in the app instead:")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Text(verbatim: secret)
+                            .font(.body.monospaced())
+                            #if !os(tvOS)
+                            .textSelection(.enabled)
+                            #endif
+                    }
+                    TextField("Code from the app", text: $viewModel.otp)
+                        #if !os(macOS)
+                        .textContentType(.oneTimeCode)
+                        .keyboardType(.numberPad)
+                        #endif
+                        #if !os(tvOS)
+                        .textFieldStyle(.roundedBorder)
+                        #endif
+                    if let attemptError = viewModel.attemptError {
+                        Text(attemptError)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                    Button {
+                        Task { await viewModel.confirmTotp(viewModel.otp) }
+                    } label: {
+                        Text("Verify")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(viewModel.isLoading || viewModel.otp.isEmpty)
+                    chooseAnotherFactorButton
+
+                case .enrollPhone(let deliveryMethods):
+                    Text("Enter the phone number to set up, in international format. We'll send it a code.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    TextField("Phone number, for example +14155550123", text: $viewModel.enrollmentPhone)
+                        #if !os(macOS)
+                        .textContentType(.telephoneNumber)
+                        .keyboardType(.phonePad)
+                        #endif
+                        .disableAutocorrection(true)
+                        #if !os(tvOS)
+                        .textFieldStyle(.roundedBorder)
+                        #endif
+                    if let attemptError = viewModel.attemptError {
+                        Text(attemptError)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                    // The server may omit the supported methods; fall back to SMS.
+                    ForEach(deliveryMethods.isEmpty ? [.text] : deliveryMethods, id: \.self) { method in
+                        Button {
+                            Task { await viewModel.enrollPhone(viewModel.enrollmentPhone, deliveryMethod: method) }
+                        } label: {
+                            Text(method == .voice ? "Send the code by voice call" : "Send the code by SMS")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(viewModel.isLoading || viewModel.enrollmentPhone.isEmpty)
+                    }
+                    chooseAnotherFactorButton
+
+                case .enrollingPush(let uri, let appleAppLink, let googleAppLink):
+                    Text("Install the push notification app on your phone, then scan this QR code with it.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    QRCodeView(text: uri)
+                        .frame(maxWidth: .infinity)
+                    storeLink("App Store", appleAppLink)
+                    storeLink("Google Play", googleAppLink)
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                    Text("Waiting for you to finish in the app…")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Button {
+                        viewModel.reset()
+                    } label: {
+                        Text("Cancel")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+
+                case .enrollRecoveryCode:
+                    Text("Get your recovery code")
+                        .font(.headline)
+                    Text("This account also needs a recovery code. It signs you in if you lose your other factors. This step can't be skipped.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    if let attemptError = viewModel.attemptError {
+                        Text(attemptError)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                    Button {
+                        Task { await viewModel.enrollRecoveryCode() }
+                    } label: {
+                        Text("Get my recovery code")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(viewModel.isLoading)
+
                 case .confirmRecoveryCode(let newCode):
                     Text("New recovery code")
                         .font(.headline)
-                    Text("Save this code somewhere safe. It replaces your previous recovery code.")
+                    Text("Save this code somewhere safe. It signs you in if you lose your other factors, and it replaces any previous recovery code.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     Text(verbatim: newCode)
@@ -454,6 +582,54 @@ struct ContentView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(viewModel.isLoading)
+        }
+    }
+
+    /// Goes back to the list of second factors, when the server still offers more than the one being set up.
+    @ViewBuilder
+    private var chooseAnotherFactorButton: some View {
+        if viewModel.canChooseAnotherFactor {
+            Button {
+                viewModel.chooseAnotherFactor()
+            } label: {
+                Text("Choose another factor")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+        }
+    }
+
+    private func enrollmentTitle(for action: NextAction) -> String {
+        switch action {
+        case .enrollTotp:
+            return "Authenticator app"
+        case .enrollPhone:
+            return "Phone (SMS or voice call)"
+        case .enrollPush:
+            return "Push notifications"
+        default:
+            return "Another factor"
+        }
+    }
+
+    /// A link to the push app in a store, when the server sent one. tvOS can't open links, so it shows the address.
+    @ViewBuilder
+    private func storeLink(_ store: String, _ address: String?) -> some View {
+        if let address {
+            #if os(tvOS)
+            Text("\(store): \(address)")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            #else
+            if let url = URL(string: address) {
+                Link("Get the app from \(store)", destination: url)
+                    .font(.subheadline)
+            } else {
+                Text("\(store): \(address)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            #endif
         }
     }
 

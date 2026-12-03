@@ -115,6 +115,10 @@ public extension EmbeddedAuthError {
             return .insufficientAuthorization(reason: .passwordNotAccepted, nextActions: parsedNextActions)
         case (_, "insufficient_authorization", "invalid_password"):
             return .insufficientAuthorization(reason: .invalidPassword, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "invalid_phone"):
+            return .insufficientAuthorization(reason: .invalidPhone, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "too_many_requests"):
+            return .insufficientAuthorization(reason: .tooManyRequests, nextActions: parsedNextActions)
         #if PASSKEYS_PLATFORM
         case (_, "insufficient_authorization", "invalid_passkey"):
             return .insufficientAuthorization(reason: .invalidPasskey, nextActions: parsedNextActions)
@@ -135,6 +139,8 @@ public extension EmbeddedAuthError {
             return .consentRequired
         case (_, "access_denied", "no_next_steps"):
             return .noNextSteps
+        case (_, "access_denied", "too_many_authenticators"):
+            return .tooManyAuthenticators
         case (_, "access_denied", "password_leaked"):
             return .passwordLeaked
         case (_, "access_denied", _):
@@ -218,7 +224,7 @@ private extension EmbeddedAuthError {
                 return .verifyOTP(channel: channel, identifier: entry["identifier"] as? String)
             case .verifyOob:
                 guard let pollInMs = entry["poll_in_ms"] as? Int else { return nil }
-                return .verifyOob(pollInMs: pollInMs)
+                return .verifyOob(pollInMs: pollInMs, uri: entry["uri"] as? String)
             case .verifyPassword:
                 return .verifyPassword
             case .verifyRecoveryCode:
@@ -233,6 +239,19 @@ private extension EmbeddedAuthError {
                                passkeyRequirement: Self.credentialRequirement(of: "passkey", in: entry))
             case .confirmSignup:
                 return confirmSignupAction(from: entry)
+            case .enrollTotp:
+                return .enrollTotp
+            case .confirmTotp:
+                guard let uri = entry["uri"] as? String else { return nil }
+                return .confirmTotp(uri: uri, secret: Self.totpSecret(fromUri: uri))
+            case .enrollPhone:
+                guard let rawMethods = entry["delivery_methods"] as? [String] else { return nil }
+                return .enrollPhone(deliveryMethods: rawMethods.compactMap { PhoneDeliveryMethod(rawValue: $0) })
+            case .enrollPush:
+                return .enrollPush(appleAppLink: entry["apple_app_link"] as? String,
+                                   googleAppLink: entry["google_app_link"] as? String)
+            case .enrollRecoveryCode:
+                return .enrollRecoveryCode
             #if PASSKEYS_PLATFORM
             case .verifyPasskey:
                 guard let json = entry["authn_params_public_key"] as? [String: Any],
@@ -290,6 +309,32 @@ private extension EmbeddedAuthError {
         #else
         return nil
         #endif
+    }
+
+    /// Reads the shared secret from the first `secret` query item of an `otpauth` URI, or `nil` when the URI has none or
+    /// an empty one.
+    ///
+    /// The query is split by hand instead of with `URLComponents`, because what `URLComponents` accepts depends on the OS
+    /// version: a label with a raw space or a non-ASCII letter can make older versions reject the whole URI, which would
+    /// leave out the secret that is shown for manual entry.
+    static func totpSecret(fromUri uri: String) -> String? {
+        // Everything from the first "#" is the fragment, so a "?" after it doesn't start a query.
+        let withoutFragment = uri.prefix { $0 != "#" }
+        guard let queryStart = withoutFragment.firstIndex(of: "?") else { return nil }
+        let query = withoutFragment[withoutFragment.index(after: queryStart)...]
+        for item in query.split(separator: "&", omittingEmptySubsequences: true) {
+            let parts = item.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard decodedQueryText(parts[0]) == "secret" else { continue }
+            // The first item named `secret` decides: without a usable value there is no secret.
+            guard parts.count == 2, let secret = String(parts[1]).removingPercentEncoding, !secret.isEmpty else { return nil }
+            return secret
+        }
+        return nil
+    }
+
+    /// Text of a query name or value with its percent-encoding removed, or as it is when it isn't valid percent-encoding.
+    private static func decodedQueryText(_ text: Substring) -> String {
+        String(text).removingPercentEncoding ?? String(text)
     }
 
     /// Reads `character_types`, leaving out unknown values and duplicates and keeping the server's order.

@@ -682,10 +682,11 @@ import Foundation
             "next": [["action": "action:verify:oob:v1", "poll_in_ms": 2000]]
         ], statusCode: 403)
         guard case .insufficientAuthorization(_, let actions) = error.reason,
-              case .verifyOob(let pollInMs) = actions.first else {
+              case .verifyOob(let pollInMs, let uri) = actions.first else {
             Issue.record("Expected .verifyOob"); return
         }
         #expect(pollInMs == 2000)
+        #expect(uri == nil)
     }
 
     @Test func reasonDropsVerifyOobMissingPollInMs() {

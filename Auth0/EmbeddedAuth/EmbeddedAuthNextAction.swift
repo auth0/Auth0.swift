@@ -1,3 +1,5 @@
+// swiftlint:disable file_length
+
 import Foundation
 
 // MARK: - NextAction
@@ -49,8 +51,11 @@ public enum NextAction: Sendable, Equatable {
 
     /// Server expects ``EmbeddedAuth/verifyOob()`` to poll for push notification approval.
     ///
-    /// - Parameter pollInMs: Milliseconds to wait before calling ``EmbeddedAuth/verifyOob()`` again.
-    case verifyOob(pollInMs: Int)
+    /// - Parameters:
+    ///   - pollInMs: Milliseconds to wait before calling ``EmbeddedAuth/verifyOob()`` again.
+    ///   - uri:      The push enrollment URI to show as a QR code for the push app, on every answer while a push is being
+    ///     enrolled. `nil` for a push challenge. It is a secret: don't log it.
+    case verifyOob(pollInMs: Int, uri: String?)
 
     /// Server expects the user's password via ``EmbeddedAuth/verifyPassword(_:)``.
     case verifyPassword
@@ -58,9 +63,11 @@ public enum NextAction: Sendable, Equatable {
     /// Server expects a recovery code via ``EmbeddedAuth/verifyRecoveryCode(_:)``.
     case verifyRecoveryCode
 
-    /// Server expects ``EmbeddedAuth/confirmRecoveryCode()`` to be called so the user can record their rotated recovery code.
+    /// Server expects ``EmbeddedAuth/confirmRecoveryCode()`` to be called so the user can record their new recovery code.
     ///
-    /// - Parameter newCode: The rotated recovery code the user must record before the flow continues.
+    /// - Parameter newCode: The new recovery code the user must record before the flow continues. It is a rotated code
+    ///   after ``EmbeddedAuth/verifyRecoveryCode(_:)``, and the first one after ``EmbeddedAuth/enrollRecoveryCode()``.
+    ///   It is a secret: don't log it.
     case confirmRecoveryCode(newCode: String)
 
     /// Server offers to register a new user: call ``EmbeddedAuth/signup()`` if the user wants to create an account.
@@ -97,6 +104,42 @@ public enum NextAction: Sendable, Equatable {
     ///     before 16.6, macOS before 13.5.
     case confirmSignup(password: SignupPassword?, passkey: SignupPasskeyOffer?)
 
+    /// Server offers to set up an authenticator app as a second factor: call ``EmbeddedAuth/enrollTotp()``.
+    ///
+    /// Offered when the user has to enroll a second factor before the sign-in can finish. The server answers with
+    /// ``confirmTotp(uri:secret:)``.
+    case enrollTotp
+
+    /// Server expects the code of the authenticator app via ``EmbeddedAuth/confirmTotp(_:)`` to finish enrolling it.
+    ///
+    /// - Parameters:
+    ///   - uri:    The `otpauth` URI to show as a QR code for the authenticator app. It is a secret: don't log it.
+    ///   - secret: The shared secret read from `uri`, for manual entry, or `nil` when `uri` has none. It is a secret:
+    ///     don't log it.
+    case confirmTotp(uri: String, secret: String?)
+
+    /// Server offers to set up a phone as a second factor: call ``EmbeddedAuth/enrollPhone(_:deliveryMethod:)``.
+    ///
+    /// The server sends a code to the phone. Confirm it with ``EmbeddedAuth/verifyOtp(_:type:)`` and ``OtpType/oob``.
+    ///
+    /// - Parameter deliveryMethods: Delivery methods the user can choose. Methods this SDK version does not recognise
+    ///   are left out, so the list can be empty.
+    case enrollPhone(deliveryMethods: [PhoneDeliveryMethod])
+
+    /// Server offers to set up push notifications as a second factor: call ``EmbeddedAuth/enrollPush()``.
+    ///
+    /// The server answers with ``verifyOob(pollInMs:uri:)``.
+    ///
+    /// - Parameters:
+    ///   - appleAppLink:  App Store link to the push notification app, or `nil` when the server sends none.
+    ///   - googleAppLink: Google Play link to the push notification app, or `nil` when the server sends none.
+    case enrollPush(appleAppLink: String?, googleAppLink: String?)
+
+    /// Server asks the user to get a recovery code: call ``EmbeddedAuth/enrollRecoveryCode()``.
+    ///
+    /// The server answers with ``confirmRecoveryCode(newCode:)``.
+    case enrollRecoveryCode
+
     #if PASSKEYS_PLATFORM
     /// Server offers passkey sign-in: show the system passkey UI built from `options`, then call
     /// `verifyPasskey(_:)` with the resulting assertion.
@@ -121,6 +164,81 @@ public enum NextAction: Sendable, Equatable {
 
     /// An action string the SDK does not recognise — preserved for forward compatibility.
     case unknown(rawAction: String)
+
+}
+
+// MARK: - Printing
+
+/// A next action prints without the secrets it carries, so a stray `print` or log line doesn't leak them: the `uri`
+/// and `secret` of an authenticator app enrollment, the `uri` of a push enrollment, a new recovery code, the passkey
+/// offer of a sign-up and the `requestJson` of a passkey sign-in. Reading the values from the cases is not affected.
+/// `dump(_:)` and the debugger's variable view still show the stored values.
+extension NextAction: CustomStringConvertible, CustomDebugStringConvertible {
+
+    /// A description of this next action that leaves out the secrets it carries.
+    public var description: String {
+        switch self {
+        case .identifyEmail:
+            return "identifyEmail"
+        case .identifyPhone:
+            return "identifyPhone"
+        case .identifyUsername:
+            return "identifyUsername"
+        case .challengeEmail(let index, let identifier):
+            return "challengeEmail(index: \(shown(index)), identifier: \(shown(identifier)))"
+        case .challengePhone(let index, let identifier, let deliveryMethods):
+            return "challengePhone(index: \(shown(index)), identifier: \(shown(identifier)), deliveryMethods: \(shown(deliveryMethods)))"
+        case .challengePush(let index, let name):
+            return "challengePush(index: \(shown(index)), name: \(shown(name)))"
+        case .verifyOTP(let channel, let identifier):
+            return "verifyOTP(channel: \(shown(channel)), identifier: \(shown(identifier)))"
+        case .verifyOob(let pollInMs, let uri):
+            return "verifyOob(pollInMs: \(shown(pollInMs)), uri: \(hidden(uri)))"
+        case .verifyPassword:
+            return "verifyPassword"
+        case .verifyRecoveryCode:
+            return "verifyRecoveryCode"
+        case .confirmRecoveryCode(let newCode):
+            return "confirmRecoveryCode(newCode: \(hidden(newCode)))"
+        case .signup(let identifiers, let passwordRequirement, let passkeyRequirement):
+            return "signup(identifiers: \(shown(identifiers)), passwordRequirement: \(shown(passwordRequirement)), "
+                + "passkeyRequirement: \(shown(passkeyRequirement)))"
+        case .confirmSignup(let password, let passkey):
+            return "confirmSignup(password: \(shown(password)), passkey: \(hidden(passkey)))"
+        case .enrollTotp:
+            return "enrollTotp"
+        case .confirmTotp(let uri, let secret):
+            return "confirmTotp(uri: \(hidden(uri)), secret: \(hidden(secret)))"
+        case .enrollPhone(let deliveryMethods):
+            return "enrollPhone(deliveryMethods: \(shown(deliveryMethods)))"
+        case .enrollPush(let appleAppLink, let googleAppLink):
+            return "enrollPush(appleAppLink: \(shown(appleAppLink)), googleAppLink: \(shown(googleAppLink)))"
+        case .enrollRecoveryCode:
+            return "enrollRecoveryCode"
+        #if PASSKEYS_PLATFORM
+        case .verifyPasskey(let options, let requestJson):
+            return "verifyPasskey(options: \(shown(options)), requestJson: \(hidden(requestJson)))"
+        #endif
+        case .unknown(let rawAction):
+            return "unknown(rawAction: \(shown(rawAction)))"
+        }
+    }
+
+    /// The ``description`` with the type name in front, as Swift prints an enum case for debugging. It leaves out the
+    /// secrets this next action carries.
+    public var debugDescription: String {
+        "\(String(reflecting: NextAction.self)).\(description)"
+    }
+
+    /// A value as Swift's own description of a case would print it.
+    private func shown<Value>(_ value: Value) -> String {
+        String(reflecting: value)
+    }
+
+    /// A secret: `nil` when there is none, so the text still says whether the value is there.
+    private func hidden(_ value: Any?) -> String {
+        value == nil ? "nil" : "<REDACTED>"
+    }
 
 }
 
@@ -264,7 +382,7 @@ public enum OtpChannel: String, Sendable, CaseIterable {
 
 // MARK: - PhoneDeliveryMethod
 
-/// The delivery method for a phone OTP challenge.
+/// The delivery method of a phone OTP, for a challenge or when enrolling a phone.
 public enum PhoneDeliveryMethod: String, Sendable, Equatable, CaseIterable {
     /// SMS text message.
     case text
@@ -315,6 +433,21 @@ enum EmbeddedAction: String, Sendable, CaseIterable {
 
     /// Confirm the registration and complete the flow.
     case confirmSignup = "action:signup:confirm:v1"
+
+    /// Start enrolling an authenticator app.
+    case enrollTotp = "action:enroll:totp:v1"
+
+    /// Submit the code of the authenticator app being enrolled.
+    case confirmTotp = "action:confirm:totp:v1"
+
+    /// Start enrolling a phone.
+    case enrollPhone = "action:enroll:phone:v1"
+
+    /// Start enrolling push notifications.
+    case enrollPush = "action:enroll:push:v1"
+
+    /// Ask the server for a recovery code.
+    case enrollRecoveryCode = "action:enroll:recovery-code:v1"
 
     #if PASSKEYS_PLATFORM
     /// Submit a passkey assertion to sign the user in.

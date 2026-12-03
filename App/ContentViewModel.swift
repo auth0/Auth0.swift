@@ -14,6 +14,8 @@ final class ContentViewModel: ObservableObject {
     @Published var otp: String = ""
     @Published var recoveryCode: String = ""
     @Published var password: String = ""
+    /// The phone number typed in the form that enrolls a phone as a second factor.
+    @Published var enrollmentPhone: String = ""
     /// The connection the flow runs against. Change it to try connections that collect a password at sign-up
     /// (required or optional) and ones that do not.
     @Published var connection: String = "Username-Password-Authentication"
@@ -55,6 +57,8 @@ final class ContentViewModel: ObservableObject {
     private var submittedIdentifiers = Set<IdentifierType>()
     /// Whether the running flow is a sign-up, started with the Signup button.
     private var isSigningUp = false
+    /// Whether the user started to set up a second factor, so the step that finishes it is shown before other choices.
+    private var isEnrolling = false
     /// Whether the user started the flow with the passkey button, so a passkey offer is shown before the identify steps.
     private var prefersPasskey = false
     /// Whether the user started the sign-up with the passkey button, so the confirmation screen says when the server
@@ -122,11 +126,16 @@ final class ContentViewModel: ObservableObject {
     /// The capabilities to advertise. Login never advertises sign-up. Sign-up advertises only what it needs: the
     /// email and phone identify and challenge steps, the OTP verification, and the sign-up actions. That lets the
     /// server ask for each identifier it collects (an email, a phone number, or both) whatever was entered first.
+    ///
+    /// Both advertise MFA enrollment, so a tenant that requires a second factor can have the user set one up before the
+    /// sign-in finishes, including right after signing up. Sign-up adds the push, recovery code and OTP steps that
+    /// enrollment ends with.
     private func capabilities(signingUp: Bool) -> [EmbeddedCapability] {
         guard signingUp else {
             return EmbeddedCapability.all.filter { $0 != .signup && $0 != .confirmSignup }
         }
-        return [.signup, .identifyEmail, .identifyPhone, .challengeEmail, .challengePhone, .verifyOTP, .confirmSignup]
+        return [.signup, .identifyEmail, .identifyPhone, .challengeEmail, .challengePhone, .verifyOTP, .confirmSignup,
+                .enrollTotp, .confirmTotp, .enrollPhone, .enrollPush, .verifyOob, .enrollRecoveryCode, .confirmRecoveryCode]
     }
 
     /// The identifier from the first screen to send next: the email, then the phone number, each at most once.
@@ -496,6 +505,161 @@ final class ContentViewModel: ObservableObject {
     }
     #endif
 
+    // MARK: - MFA enrollment
+
+    /// The factors the user can set up, from the latest continuation.
+    var enrollmentChoices: [NextAction] {
+        availableActions.filter { action in
+            switch action {
+            case .enrollTotp, .enrollPhone, .enrollPush:
+                return true
+            default:
+                return false
+            }
+        }
+    }
+
+    /// Whether the user can go back to the list of factors from a screen that sets one up.
+    var canChooseAnotherFactor: Bool {
+        !enrollmentChoices.isEmpty
+    }
+
+    /// Goes back to the list of factors.
+    func chooseAnotherFactor() {
+        attemptError = nil
+        embeddedAuthUIState = .enrollSecondFactor
+    }
+
+    /// Starts setting up the factor the user chose from the list.
+    func startEnrollment(of action: NextAction) async {
+        switch action {
+        case .enrollTotp:
+            await startTotpEnrollment()
+        case .enrollPhone:
+            showPhoneEnrollment()
+        case .enrollPush:
+            await startPushEnrollment()
+        default:
+            break
+        }
+    }
+
+    /// Asks the server to set up an authenticator app. The answer carries the `otpauth` URI to show as a QR code.
+    func startTotpEnrollment() async {
+        isEnrolling = true
+        isLoading = true
+        attemptError = nil
+        do {
+            _ = try await embeddedAuthClient.enrollTotp().start()
+        } catch let error as EmbeddedAuthError {
+            handle(embeddedAuthError: error)
+        } catch {
+            embeddedAuthUIState = .failed(error.localizedDescription)
+        }
+        isLoading = false
+    }
+
+    /// Finishes setting up the authenticator app with the code it shows. A second factor is enough to sign in, unless
+    /// the tenant also asks for a recovery code, which the next screen then offers.
+    func confirmTotp(_ code: String) async {
+        isLoading = true
+        attemptError = nil
+        do {
+            let credentials = try await embeddedAuthClient.confirmTotp(code).start()
+            finish(with: credentials)
+        } catch let error as EmbeddedAuthError {
+            handle(embeddedAuthError: error)
+        } catch {
+            embeddedAuthUIState = .failed(error.localizedDescription)
+        }
+        isLoading = false
+    }
+
+    /// The delivery methods of the phone enrollment the latest continuation offers, if it offers one.
+    private var offeredPhoneEnrollment: [PhoneDeliveryMethod]? {
+        for case .enrollPhone(let deliveryMethods) in availableActions {
+            return deliveryMethods
+        }
+        return nil
+    }
+
+    /// Shows the form that asks for the phone number to set up. Nothing is sent yet.
+    func showPhoneEnrollment() {
+        guard let deliveryMethods = offeredPhoneEnrollment else { return }
+        attemptError = nil
+        enrollmentPhone = ""
+        embeddedAuthUIState = .enrollPhone(deliveryMethods: deliveryMethods)
+    }
+
+    /// Asks the server to send a code to `phone`. The answer asks for the code, which `submitOtp(_:channel:)` sends. A
+    /// rejected number, or the limit of messages, brings the form back with a message.
+    func enrollPhone(_ phone: String, deliveryMethod: PhoneDeliveryMethod) async {
+        isEnrolling = true
+        isLoading = true
+        attemptError = nil
+        do {
+            _ = try await embeddedAuthClient.enrollPhone(phone, deliveryMethod: deliveryMethod).start()
+        } catch let error as EmbeddedAuthError {
+            handle(embeddedAuthError: error)
+        } catch {
+            embeddedAuthUIState = .failed(error.localizedDescription)
+        }
+        isLoading = false
+    }
+
+    /// Asks the server to set up push notifications. The answer carries the enrollment URI to show as a QR code for
+    /// the push app. The app is approved when `verifyOob()` returns, so polling starts as for a push challenge.
+    func startPushEnrollment() async {
+        // The store links of the push app are only in the list entry, not in the answer.
+        var appleAppLink: String?
+        var googleAppLink: String?
+        for case .enrollPush(let apple, let google) in availableActions {
+            appleAppLink = apple
+            googleAppLink = google
+        }
+        isEnrolling = true
+        isLoading = true
+        attemptError = nil
+        do {
+            _ = try await embeddedAuthClient.enrollPush().start()
+        } catch let error as EmbeddedAuthError {
+            if case .insufficientAuthorization(_, let nextActions) = error.reason,
+               let enrollment = pushEnrollment(in: nextActions) {
+                availableActions = nextActions
+                currentAction = nil
+                embeddedAuthUIState = .enrollingPush(uri: enrollment.uri, appleAppLink: appleAppLink, googleAppLink: googleAppLink)
+                startPolling(initialIntervalMs: enrollment.pollInMs)
+            } else {
+                handle(embeddedAuthError: error)
+            }
+        } catch {
+            embeddedAuthUIState = .failed(error.localizedDescription)
+        }
+        isLoading = false
+    }
+
+    /// The enrollment URI and the poll interval of the `verifyOob` entry that answers a push enrollment.
+    private func pushEnrollment(in nextActions: [NextAction]) -> (uri: String, pollInMs: Int)? {
+        for case .verifyOob(let pollInMs, let uri?) in nextActions {
+            return (uri, pollInMs)
+        }
+        return nil
+    }
+
+    /// Asks the server for a recovery code. The answer carries the code, which the next screen shows.
+    func enrollRecoveryCode() async {
+        isLoading = true
+        attemptError = nil
+        do {
+            _ = try await embeddedAuthClient.enrollRecoveryCode().start()
+        } catch let error as EmbeddedAuthError {
+            handle(embeddedAuthError: error)
+        } catch {
+            embeddedAuthUIState = .failed(error.localizedDescription)
+        }
+        isLoading = false
+    }
+
     // MARK: - Navigation between offered methods
 
     /// Actions from the latest continuation that the user can switch to without a network call.
@@ -536,9 +700,12 @@ final class ContentViewModel: ObservableObject {
     /// Cancels any push polling. Does not wait for an in-flight request; `startEmbeddedFlow()` does.
     func cancelPolling() {
         pollTask?.cancel()
-        if case .pollingPush = embeddedAuthUIState {
+        switch embeddedAuthUIState {
+        case .pollingPush, .enrollingPush:
             embeddedAuthUIState = .initial
             clearFlowState()
+        default:
+            break
         }
     }
 
@@ -552,6 +719,7 @@ final class ContentViewModel: ObservableObject {
         otp = ""
         recoveryCode = ""
         password = ""
+        enrollmentPhone = ""
         clearFlowState()
         authenticatedCredentials = nil
         resetProfile()
@@ -703,6 +871,7 @@ private extension ContentViewModel {
         submittedIdentifiers = []
         signupIdentifiers = []
         isSigningUp = false
+        isEnrolling = false
         prefersPasskey = false
         passkeySignupRequested = false
         signupPasskeyRequirement = .none
@@ -774,7 +943,7 @@ private extension ContentViewModel {
     }
 
     func pollInterval(in nextActions: [NextAction]) -> Int? {
-        for case .verifyOob(let pollInMs) in nextActions {
+        for case .verifyOob(let pollInMs, _) in nextActions {
             return pollInMs
         }
         return nil
@@ -802,7 +971,9 @@ private extension ContentViewModel {
         case .authorizationRejected:
             detail = "The request was rejected. Start again."
         case .noEligibleFactors:
-            detail = "A second factor is required but none is enrolled. Sign in with a redirect-based flow."
+            detail = "A second factor is required, but the user has none and the server offers none to set up. Sign in with a redirect-based flow."
+        case .tooManyAuthenticators:
+            detail = "The limit of second factors is reached, so a new one can't be set up. Sign in with one that is already set up, or remove one first."
         case .accessDenied:
             detail = "The request was denied, for example by a sign-up validation. Start again."
         case .network:
@@ -850,6 +1021,10 @@ private extension ContentViewModel {
             attemptError = "This connection does not use a password. Continue without one."
         case .invalidPassword:
             attemptError = "That password does not meet the requirements. Please try another one."
+        case .invalidPhone:
+            attemptError = "That phone number was rejected. Enter another one in international format, for example +14155550123."
+        case .tooManyRequests:
+            attemptError = "Too many messages were sent. Wait a while before trying again."
         #if PASSKEYS_PLATFORM
         case .invalidPasskey:
             attemptError = "That passkey couldn't be verified. Please try again."
@@ -858,6 +1033,18 @@ private extension ContentViewModel {
         #endif
         default:
             attemptError = nil
+        }
+        // A rejected phone number, or the limit of messages, brings the phone form back with the message, whatever
+        // else the server lists.
+        switch reason {
+        case .invalidPhone, .tooManyRequests:
+            if let deliveryMethods = offeredPhoneEnrollment {
+                currentAction = nil
+                embeddedAuthUIState = .enrollPhone(deliveryMethods: deliveryMethods)
+                return
+            }
+        default:
+            break
         }
         // The server offers `confirmSignup` only when every required identifier is verified. If it also still asks
         // for an identifier the user entered, send that first. Otherwise any identifier still offered is optional
@@ -873,11 +1060,26 @@ private extension ContentViewModel {
         // A passkey is only shown first when the user asked for it. Otherwise it stays reachable through the
         // "Use a passkey" button of the identify screens.
         let passkeys = nextActions.filter(\.isVerifyPasskey)
-        let others = nextActions.filter { !$0.isVerifyPasskey }
-        for action in (prefersPasskey ? passkeys + others : others) where present(action, among: nextActions) {
+        // The step that finishes a factor the user started comes first, so the other factors the server still lists
+        // don't pull them away from it.
+        let finishing = nextActions.filter { isFinishingEnrollment($0) }
+        let others = nextActions.filter { !$0.isVerifyPasskey && !finishing.contains($0) }
+        for action in finishing + (prefersPasskey ? passkeys : []) + others where present(action, among: nextActions) {
             return
         }
         fail(with: error)
+    }
+
+    /// Whether `action` finishes a second factor the user started to set up.
+    func isFinishingEnrollment(_ action: NextAction) -> Bool {
+        switch action {
+        case .confirmTotp:
+            return true
+        case .verifyOTP, .verifyOob, .confirmRecoveryCode:
+            return isEnrolling
+        default:
+            return false
+        }
     }
 
     /// Whether `actions` asks for an identifier the user entered on the first screen and that is not sent yet.
@@ -914,7 +1116,7 @@ private extension ContentViewModel {
         case .verifyPassword:
             password = ""
             embeddedAuthUIState = .verifyPassword
-        case .verifyOob(let pollInMs):
+        case .verifyOob(let pollInMs, _):
             // State only: the polling loop is started by `triggerPushChallenge(index:)`.
             embeddedAuthUIState = .pollingPush(pollInMs: pollInMs)
         case .verifyRecoveryCode:
@@ -932,6 +1134,14 @@ private extension ContentViewModel {
             // The demo builds the system request from `options`. `requestJson` is for apps with their own WebAuthn code.
             embeddedAuthUIState = .verifyPasskey(options)
         #endif
+        case .enrollTotp, .enrollPhone, .enrollPush:
+            // The list of factors to set up. Each button starts one, see `startEnrollment(of:)`.
+            embeddedAuthUIState = .enrollSecondFactor
+        case .confirmTotp(let uri, let secret):
+            otp = ""
+            embeddedAuthUIState = .confirmTotp(uri: uri, secret: secret)
+        case .enrollRecoveryCode:
+            embeddedAuthUIState = .enrollRecoveryCode
         case .signup, .unknown:
             // Sign-up has no screen of its own: `startEmbeddedFlow(signingUp:)` calls `signup()` when it is offered.
             currentAction = nil
@@ -966,6 +1176,12 @@ enum EmbeddedAuthUIState {
     case verifyPassword
     case verifyRecoveryCode
     case confirmRecoveryCode(newCode: String)
+    /// The list of second factors the user can set up.
+    case enrollSecondFactor
+    case enrollPhone(deliveryMethods: [PhoneDeliveryMethod])
+    case confirmTotp(uri: String, secret: String?)
+    case enrollingPush(uri: String, appleAppLink: String?, googleAppLink: String?)
+    case enrollRecoveryCode
     case confirmSignup(password: SignupPassword?)
     #if PASSKEYS_PLATFORM
     case verifyPasskey(PasskeyRequestOptions)
