@@ -4,11 +4,16 @@
 
 - [Obtain a client](#obtain-a-client)
 - [Start the flow and step through next actions](#start-the-flow-and-step-through-next-actions)
+- [Every step at a glance](#every-step-at-a-glance)
 - [Username](#username)
 - [Password](#password)
+- [Email code](#email-code)
+- [Phone code](#phone-code)
+- [Authenticator app code](#authenticator-app-code)
 - [Passkey](#passkey)
 - [Sign up](#sign-up)
 - [Sign up with a password](#sign-up-with-a-password)
+- [Sign up with a passkey](#sign-up-with-a-passkey)
 - [MFA flows](#mfa-flows)
 - [Error handling during the flow](#error-handling-during-the-flow)
 
@@ -32,7 +37,7 @@ let client = Auth0.embeddedAuth()
 > Sign-in with an email OTP (`.challengeEmail` / `.verifyOTP`) is for **existing users**. New users register through the [sign-up](#sign-up) steps (`.signup` / `.confirmSignup`), which reuse the same identify, challenge and verify steps and which the server offers only when the connection allows self-registration.
 
 > [!NOTE]
-> New next actions can be added in future releases, and `.signup` / `.confirmSignup` and `.verifyPasskey` were added during the v4 beta, as were the `.invalidPasskey` sub-reason and the `.invalidInput` error reason. If you switch over `NextAction`, `EmbeddedCapability` or `EmbeddedAuthErrorReason`, keep a `default:` branch (or handle `.unknown`) so new cases don't break your build. The passkey cases, `.verifyPasskey` and `.invalidPasskey`, exist only where passkeys are supported (iOS, macOS, Mac Catalyst and visionOS). If your app also targets tvOS or watchOS, wrap the code that names them in `#if !os(tvOS) && !os(watchOS)`.
+> New next actions can be added in future releases, and `.signup` / `.confirmSignup` and `.verifyPasskey` were added during the v4 beta, as were the `.invalidPasskey` and `.passkeyRegistrationFailed` sub-reasons and the `.invalidInput` error reason. If you switch over `NextAction`, `EmbeddedCapability` or `EmbeddedAuthErrorReason`, keep a `default:` branch (or handle `.unknown`) so new cases don't break your build. The passkey cases, `.verifyPasskey`, `.invalidPasskey` and `.passkeyRegistrationFailed`, exist only where passkeys are supported (iOS, macOS, Mac Catalyst and visionOS). If your app also targets tvOS or watchOS, wrap the code that names them in `#if !os(tvOS) && !os(watchOS)`.
 
 > [!IMPORTANT]
 > Choose the step to present by the **type** of the entry in `nextActions`, never by its **position**, and always handle the other entries too. The order is up to the server, and `authorize(connection:)` now advertises passkey sign-in where the platform supports it, so a passkey entry can appear next to the identify steps. See [Passkey](#passkey).
@@ -67,33 +72,34 @@ func handleNextActions(_ actions: [NextAction]) async throws -> Credentials {
     guard let action = preferred else {
         throw EmbeddedAuthError(info: ["error": "no_next_steps"], statusCode: 0)
     }
+    // A step that continues the flow never returns: it always throws `.insufficientAuthorization` with the entries to
+    // present next. `nextActions(after:)` reads them (see "Every step at a glance"), and the app presents them in turn.
     switch action {
     case .identifyEmail:
         let email = // … collect email from your UI …
-        try await client.identify(email, type: .email).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        return try await handleNextActions(nextActions { try await client.identify(email, type: .email).start() })
     case .identifyPhone:
         let phone = // … collect phone number from your UI …
-        try await client.identify(phone, type: .phone).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        return try await handleNextActions(nextActions { try await client.identify(phone, type: .phone).start() })
     case .identifyUsername:
         let username = // … collect username from your UI …
-        try await client.identify(username, type: .username).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        return try await handleNextActions(nextActions { try await client.identify(username, type: .username).start() })
     case .challengeEmail(let index, let identifier):
         // identifier is the masked destination, e.g. "al**@example.com".
         // index selects the user's authenticator — pass it back unchanged (it is not a position in `actions`).
-        try await client.challengeEmail(index: index).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        return try await handleNextActions(nextActions { try await client.challengeEmail(index: index).start() })
     case .challengePhone(let index, let identifier, let deliveryMethods):
-        // Pick a delivery method from deliveryMethods and show identifier to the user
-        let method = deliveryMethods.first ?? .text
-        try await client.challengePhone(index: index, deliveryMethod: method).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        // Pick a delivery method from deliveryMethods and show identifier to the user. Only send a method the server
+        // offered: when the list is empty, skip this entry only, so a later phone entry can still be used.
+        guard let method = deliveryMethods.first else {
+            return try await handleNextActions(actions.filter { $0 != action })
+        }
+        return try await handleNextActions(nextActions {
+            try await client.challengePhone(index: index, deliveryMethod: method).start()
+        })
     case .challengePush(let index, let name):
         // name is the display name of the push device, e.g. "Diego's iPhone"
-        try await client.challengePush(index: index).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        return try await handleNextActions(nextActions { try await client.challengePush(index: index).start() })
     case .verifyOTP(let channel, let identifier):
         let otp = // … collect OTP from your UI (shown at: identifier ?? "") …
         return try await client.verifyOtp(otp, type: channel == .totp ? .totp : .oob).start()
@@ -104,21 +110,21 @@ func handleNextActions(_ actions: [NextAction]) async throws -> Credentials {
         return try await client.verifyPassword(password).start()
     case .verifyRecoveryCode:
         let code = // … collect recovery code from your UI …
-        try await client.verifyRecoveryCode(code).start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+        return try await handleNextActions(nextActions { try await client.verifyRecoveryCode(code).start() })
     case .confirmRecoveryCode(let newCode):
         // Display newCode to the user so they can record it before continuing.
         return try await client.confirmRecoveryCode().start()
-    case .signup(let identifiers, let passwordRequirement):
+    case .signup(let identifiers, let passwordRequirement, let passkeyRequirement):
         // The server offers to register a new user. identifiers lists the identifiers it accepts
         // and whether each is required. passwordRequirement says whether a password will be asked for
-        // at the end: .none, .optional or .required. Call signup() only if the user chose to create an account.
-        try await client.signup().start()
-        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
-    case .confirmSignup(let password):
+        // at the end: .none, .optional or .required. passkeyRequirement says whether a passkey will be
+        // offered at the end. Call signup() only if the user chose to create an account.
+        return try await handleNextActions(nextActions { try await client.signup().start() })
+    case .confirmSignup(let password, _):
         // The registration steps are complete. This finishes the sign-up and signs the user in.
         // password is nil when the connection does not collect one. Otherwise ask the user for it,
-        // see "Sign up with a password".
+        // see "Sign up with a password". The second value is set when the server offers to create a passkey
+        // instead, see "Sign up with a passkey". This sample signs up without it.
         var entered: String?
         if let password {
             // Your own UI. Return nil to skip the password when !password.isRequired.
@@ -140,6 +146,8 @@ func handleNextActions(_ actions: [NextAction]) async throws -> Credentials {
     }
 }
 ```
+
+The steps that continue the flow, such as `identify(_:type:)` and `challengeEmail(index:)`, never return: they always fail with `.insufficientAuthorization` and the entries to present next. The sample reads them with `nextActions(after:)`, which is defined in [Every step at a glance](#every-step-at-a-glance), and presents them in turn. The steps that return `Credentials` can continue too, for example with a wrong code or a second factor: the sections below show how to handle them.
 
 <details>
   <summary>Using callbacks</summary>
@@ -163,6 +171,42 @@ Auth0.embeddedAuth()
     }
 ```
 </details>
+
+#### Every step at a glance
+
+Each `EmbeddedAuth` function is the answer to one entry of `nextActions`. Call it when that entry is on offer, never before. A step that continues the flow always fails with `.insufficientAuthorization` and the entries to act on next, so read `nextActions` from the error. A step that finishes the flow returns `Credentials`.
+
+| Function | Call it when `nextActions` has | Outcome | Details |
+|---|---|---|---|
+| `authorize(connection:capabilities:scope:audience:)` | Nothing: it starts the flow | Always fails with the first `nextActions` | [Start the flow](#start-the-flow-and-step-through-next-actions) |
+| `identify(_:type:)` | `.identifyEmail`, `.identifyPhone` or `.identifyUsername` | Continues: a code challenge or `.verifyPassword` | [Username](#username), [Email code](#email-code), [Phone code](#phone-code) |
+| `challengeEmail(index:)` | `.challengeEmail` | Continues: `.verifyOTP` | [Email code](#email-code) |
+| `challengePhone(index:deliveryMethod:)` | `.challengePhone` | Continues: `.verifyOTP` | [Phone code](#phone-code) |
+| `challengePush(index:)` | `.challengePush` | Continues: `.verifyOob` | [Push notification](#mfa-flows) |
+| `verifyOtp(_:type:)` | `.verifyOTP` | Returns `Credentials`, or continues with a second factor | [Email code](#email-code), [Phone code](#phone-code), [Authenticator app code](#authenticator-app-code) |
+| `verifyOob()` | `.verifyOob` | Returns `Credentials` once approved, otherwise continues | [Push notification](#mfa-flows) |
+| `verifyPassword(_:)` | `.verifyPassword` | Returns `Credentials`, or continues with a second factor | [Password](#password) |
+| `verifyRecoveryCode(_:)` | `.verifyRecoveryCode` | Continues: `.confirmRecoveryCode(newCode:)` | [Recovery code](#mfa-flows) |
+| `confirmRecoveryCode()` | `.confirmRecoveryCode` | Returns `Credentials` | [Recovery code](#mfa-flows) |
+| `verifyPasskey(_:)` | `.verifyPasskey` | Returns `Credentials`, or continues with a second factor | [Passkey](#passkey) |
+| `signup()` | `.signup` | Continues: the registration steps | [Sign up](#sign-up) |
+| `confirmSignup(password:)` | `.confirmSignup` | Returns `Credentials` | [Sign up with a password](#sign-up-with-a-password) |
+| `confirmSignup(passkey:)` | `.confirmSignup` with a `passkey` offer | Returns `Credentials` | [Sign up with a passkey](#sign-up-with-a-passkey) |
+
+The next sections follow one sign-in from the first screen to the credentials. They use this helper to read the entries a continuing step offers:
+
+```swift
+/// Runs a step that continues the flow and returns the `nextActions` it offers.
+func nextActions(after step: () async throws -> Void) async throws -> [NextAction] {
+    do {
+        try await step()
+    } catch let error as EmbeddedAuthError {
+        guard case .insufficientAuthorization(_, let actions) = error.reason else { throw error }
+        return actions
+    }
+    throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+}
+```
 
 #### Username
 
@@ -207,6 +251,86 @@ func signIn(password: String) async throws -> Credentials {
     }
 }
 ```
+
+#### Email code
+
+Sign-in with an email code is for existing users, and takes three steps.
+
+1. **Identify.** When `nextActions` has `.identifyEmail`, call `identify(_:type:)` with `.email`. The request always continues. For a user with an email authenticator the next entry is `.challengeEmail(index:identifier:)`, where `identifier` is the masked address (`"al**@example.com"`) to show the user.
+2. **Challenge.** Call `challengeEmail(index:)` with the `index` of that entry, unchanged: it picks one of the user's authenticators and isn't a position in `nextActions`. The server sends the code and the request continues with `.verifyOTP(channel: .email, identifier:)`.
+3. **Verify.** Ask the user for the code and call `verifyOtp(_:type:)` with `.oob`. It returns `Credentials`, or continues if a second factor is required.
+
+```swift
+func signInWithEmailCode(email: String, askForCode: (_ sentTo: String?) async -> String) async throws -> Credentials {
+    var actions = try await nextActions { try await client.identify(email, type: .email).start() }
+
+    for case .challengeEmail(let index, _) in actions {
+        actions = try await nextActions { try await client.challengeEmail(index: index).start() }
+        break
+    }
+
+    for case .verifyOTP(_, let sentTo) in actions {
+        do {
+            return try await client.verifyOtp(await askForCode(sentTo), type: .oob).start()
+        } catch let error as EmbeddedAuthError {
+            // A wrong code, or a second factor the account requires: continue with the entries the server offers.
+            guard case .insufficientAuthorization(_, let nextActions) = error.reason else { throw error }
+            return try await handleNextActions(nextActions)
+        }
+    }
+    throw EmbeddedAuthError(info: ["error": "no_next_steps"], statusCode: 0)
+}
+```
+
+A wrong code fails with `.insufficientAuthorization(.invalidIdentifierOrCode, nextActions)` (or `.invalidCode` once the user is identified), and `nextActions` still has `.verifyOTP`: show the error and ask for another code. After too many wrong codes the flow ends with `.tooManyWrongOtpAttempts`: start over with `authorize()`. If `challengeEmail(index:)` or `verifyOtp(_:type:)` fails with `.network`, the session is kept and the same step can be called again.
+
+#### Phone code
+
+The phone flow is the email flow with a delivery method.
+
+1. **Identify.** When `nextActions` has `.identifyPhone`, call `identify(_:type:)` with `.phone`. The next entry is `.challengePhone(index:identifier:deliveryMethods:)`. `identifier` is the masked number, and `deliveryMethods` lists `.text` and `.voice` as far as the authenticator supports them. It can be empty when the server offers only methods this SDK version doesn't know: use another entry then.
+2. **Challenge.** Let the user pick a method, or take the first, and call `challengePhone(index:deliveryMethod:)` with the entry's `index` unchanged. The request continues with `.verifyOTP` for the channel you picked.
+3. **Verify.** Call `verifyOtp(_:type:)` with `.oob`.
+
+```swift
+func signInWithPhoneCode(phone: String, askForCode: (_ sentTo: String?) async -> String) async throws -> Credentials {
+    var actions = try await nextActions { try await client.identify(phone, type: .phone).start() }
+
+    // Only send a delivery method the server offered. Without one, use another entry.
+    for case .challengePhone(let index, _, let methods) in actions {
+        guard let method = methods.first else { return try await handleNextActions(actions) }
+        actions = try await nextActions {
+            try await client.challengePhone(index: index, deliveryMethod: method).start()
+        }
+        break
+    }
+
+    for case .verifyOTP(_, let sentTo) in actions {
+        do {
+            return try await client.verifyOtp(await askForCode(sentTo), type: .oob).start()
+        } catch let error as EmbeddedAuthError {
+            // A wrong code, or a second factor the account requires: continue with the entries the server offers.
+            guard case .insufficientAuthorization(_, let nextActions) = error.reason else { throw error }
+            return try await handleNextActions(nextActions)
+        }
+    }
+    throw EmbeddedAuthError(info: ["error": "no_next_steps"], statusCode: 0)
+}
+```
+
+Wrong codes, too many attempts and network failures behave as in [Email code](#email-code).
+
+#### Authenticator app code
+
+A time-based code from an authenticator app has no challenge step: when `nextActions` has `.verifyOTP` with the `.totp` channel, ask the user for the code and call `verifyOtp(_:type:)` with `.totp`, not `.oob`.
+
+```swift
+for case .verifyOTP(let channel, _) in actions where channel == .totp {
+    return try await client.verifyOtp(code, type: .totp).start()
+}
+```
+
+A wrong code fails like an email code, and the same limits apply.
 
 #### Passkey
 
@@ -380,7 +504,7 @@ Use `verifyPasskey(_:)` inside an embedded flow, where the server offers the pas
 
 #### Sign up
 
-When `nextActions` contains `.signup(identifiers:passwordRequirement:)`, the connection allows self-registration. `identifiers` lists what the server collects for the new account: `.email` and/or `.phone`, each with `isRequired`. Use it to decide which fields to show. Identifiers this SDK does not recognise are left out, so the list can be empty. A username is never offered. `passwordRequirement` says whether the connection also collects a password at the end, see [Sign up with a password](#sign-up-with-a-password).
+When `nextActions` contains `.signup(identifiers:passwordRequirement:passkeyRequirement:)`, the connection allows self-registration. `identifiers` lists what the server collects for the new account: `.email` and/or `.phone`, each with `isRequired`. Use it to decide which fields to show. Identifiers this SDK does not recognise are left out, so the list can be empty. A username is never offered. `passwordRequirement` says whether the connection also collects a password at the end, see [Sign up with a password](#sign-up-with-a-password). `passkeyRequirement` says whether the server will offer to create a passkey at the end, see [Sign up with a passkey](#sign-up-with-a-passkey).
 
 **Choose the capabilities.** `authorize(connection:)` advertises every capability, including sign-up. To keep sign-up out of a login screen, pass the capabilities explicitly. Without `.signup` and `.confirmSignup` the server never offers it. For a sign-up screen, advertise what sign-up uses:
 
@@ -401,7 +525,7 @@ try await client.authorize(connection: connection,
                            audience: nil).start()
 ```
 
-**Collect one or more identifiers.** `signup()` never returns credentials: it always fails with `.insufficientAuthorization` and the `nextActions` for the next step. When `identifiers` lists both `.email` and `.phone`, the registration collects both with the same steps used for login: identify an identifier, send and verify its code, then do the same for the other. The server offers the identify steps it still needs, and your app picks which one to do next, so follow `nextActions` after every step instead of assuming a fixed sequence. Once every required identifier is verified the server offers `.confirmSignup(password:)`. Call `confirmSignup(password: nil)` then, or `confirmSignup(password:)` when the connection collects a password. Like `verifyOtp`, it returns `Credentials` on success. An identifier that is not required can be left out: the server offers `.confirmSignup` without it.
+**Collect one or more identifiers.** `signup()` never returns credentials: it always fails with `.insufficientAuthorization` and the `nextActions` for the next step. When `identifiers` lists both `.email` and `.phone`, the registration collects both with the same steps used for login: identify an identifier, send and verify its code, then do the same for the other. The server offers the identify steps it still needs, and your app picks which one to do next, so follow `nextActions` after every step instead of assuming a fixed sequence. Once every required identifier is verified the server offers `.confirmSignup(password:passkey:)`. Call `confirmSignup(password: nil)` then, or `confirmSignup(password:)` when the connection collects a password. Like `verifyOtp`, it returns `Credentials` on success. An identifier that is not required can be left out: the server offers `.confirmSignup` without it.
 
 This example signs a user up with an email and a phone number, and a password when the connection collects one. It does the email first, then the phone number. Pass `nil` for an identifier the user left empty. An empty value is never sent, because the server rejects it:
 
@@ -443,7 +567,7 @@ func signUp(email: String?,
     }
     // Only start the registration if the connection allows it, and every required identifier was provided.
     guard let identifiers = step.nextActions.compactMap({ action -> [SignupIdentifier]? in
-        if case .signup(let identifiers, _) = action { return identifiers }
+        if case .signup(let identifiers, _, _) = action { return identifiers }
         return nil
     }).first else {
         throw EmbeddedAuthError(info: ["error": "signup_not_offered"], statusCode: 0)
@@ -506,7 +630,8 @@ func signUp(email: String?,
                       if case .challengePhone(let index, _, let methods) = action { return (index, methods) }
                       return nil
                   }).first {
-            let method = methods.first ?? .text
+            // Only send a delivery method the server offered.
+            guard let method = methods.first else { throw EmbeddedAuthError(info: ["error": "unsupported_action"], statusCode: 0) }
             step = try await continuation { try await client.challengePhone(index: index, deliveryMethod: method).start() }
         } else if emailPending, let email {
             identified.insert(.email)
@@ -526,7 +651,7 @@ func signUp(email: String?,
   <summary>Using callbacks</summary>
 
 ```swift
-// When nextActions contains .signup(identifiers:passwordRequirement:) and the user chose to create an account.
+// When nextActions contains .signup(identifiers:passwordRequirement:passkeyRequirement:) and the user chose to create an account.
 // Use the same client instance for every step: it holds the session.
 client.signup().start { result in
     switch result {
@@ -544,7 +669,7 @@ client.signup().start { result in
     }
 }
 
-// When nextActions contains .confirmSignup(password:). Pass nil when the connection does not collect a password,
+// When nextActions contains .confirmSignup(password:passkey:). Pass nil when the connection does not collect a password,
 // or when the password is optional and the user skipped it.
 client.confirmSignup(password: password).start { result in
     switch result {
@@ -589,7 +714,7 @@ Some connections also collect a password, as the last step of the sign-up. The i
 
 `passwordRequirement` lets the first screen tell the user a password is coming. When the value is wrapped in an `Optional`, write `CredentialRequirement.none`: a bare `.none` is read as `Optional.none`.
 
-`.confirmSignup(password:)` tells you what to render. `password` is `nil` when there is no password to collect. Otherwise show a password field, mandatory when `isRequired` is `true`, and use `complexity` for hints. The server does not repeat `isRequired` at the confirm step: the client remembers it from the sign-up offer at the start of the flow, so use the same client for the whole flow. `isRequired` is `true` only when that offer said the password is required, or after the server has answered with `.passwordRequired`. Otherwise it is `false`, and a skipped password that the connection needs comes back as `.passwordRequired`, which makes `isRequired` `true` from then on.
+`.confirmSignup(password:passkey:)` tells you what to render. `password` is `nil` when there is no password to collect. It is also `nil` when the connection's password hints can't be read, and a `nil` doesn't lift a requirement: `confirmSignup(password:)` with `nil` is answered with `.passwordRequired` if the connection needs a password. Otherwise show a password field, mandatory when `isRequired` is `true`, and use `complexity` for hints. The server does not repeat `isRequired` at the confirm step: the client remembers it from the sign-up offer at the start of the flow, so use the same client for the whole flow. `isRequired` is `true` only when that offer said the password is required, or after the server has answered with `.passwordRequired`. Otherwise it is `false`, and a skipped password that the connection needs comes back as `.passwordRequired`, which makes `isRequired` `true` from then on.
 
 The hints are advisory. The server is authoritative, so a password that satisfies them can still be rejected:
 
@@ -665,11 +790,211 @@ client.confirmSignup(password: enteredPassword).start { result in
 
 `.passwordRequired`, `.passwordNotAccepted` and `.invalidPassword` keep the flow live on a rotated session, and `nextActions` offers `.confirmSignup` again. If the final token exchange fails with `.network`, the session is kept and the SDK does not keep the password, so call `confirmSignup(password:)` again with it. `.passwordLeaked` ends the flow: the password appears in a data breach, so start a new flow with `authorize()` and let the user choose a different password. Do not log or store the password.
 
+##### Sign up with a passkey
+
+Some connections let the new user create a passkey as the last step of the sign-up. The identifiers are collected and verified as above. `.signup`'s `passkeyRequirement` tells the first screen whether a passkey will be offered: `.none` when it won't, otherwise `.optional`, because the server never requires one. When the server offers a passkey, the `passkey` of `.confirmSignup(password:passkey:)` carries a `SignupPasskeyOffer`. The passkey replaces the password: the server creates the account with the passkey, and a connection that requires a password doesn't ask for one. `confirmSignup(password:)` creates the account without a passkey. To create the account with a passkey, show the system passkey UI, then pass the result to `confirmSignup(passkey:)`. Like `confirmSignup(password:)`, it returns `Credentials` on success. The SDK doesn't show any UI: that is up to your app.
+
+| Connection | `.signup` `passkeyRequirement` | `.confirmSignup` `passkey` | What the app does |
+|---|---|---|---|
+| No passkey | `.none` | `nil` | As in [Sign up with a password](#sign-up-with-a-password) |
+| Passkey offered, password optional or not collected | `.optional` | set | The `password` of the same `.confirmSignup` is `nil`, or set with `isRequired` `false`: `confirmSignup(passkey:)`, or `confirmSignup(password:)` with a password or `nil` |
+| Passkey offered, password required | `.optional` | set | The `password` of the same `.confirmSignup` is set with `isRequired` `true`: `confirmSignup(passkey:)` or `confirmSignup(password:)` with a password, one of the two is needed |
+
+Creating a passkey is available on iOS 16.6+, macOS 13.5+ (including Mac Catalyst) and visionOS 1.0+. On tvOS and watchOS the passkey API doesn't exist: `confirmSignup(passkey:)` and the `.passkeyRegistrationFailed` sub-reason are unavailable there, and `passkey` is always `nil`. It is `nil` on iOS before 16.6, macOS before 13.5 and visionOS before 1.0 too, while `passkeyRequirement` still reports what the server announced. If your app also targets tvOS or watchOS, wrap the code that calls `confirmSignup(passkey:)` in `#if !os(tvOS) && !os(watchOS)`. The server offers a passkey only on a [custom domain](https://auth0.com/docs/customize/custom-domains), for a connection with passkeys enabled. Your app needs the same setup as for [passkey sign-in](#passkey): the iOS **Device Settings** configured for your Auth0 application, and a deployment target of iOS 16.6+, macOS 13.5+ or visionOS 1.0+ for the code that calls `confirmSignup(passkey:)`.
+
+`SignupPasskeyOffer.options` is a `PasskeyCreationOptions` with the options the server sent, named like the other passkey types: `relyingPartyId` and `relyingPartyName`, `userId` (the user handle), `userName` and `userDisplayName`, `challengeData`, `timeout` (in milliseconds), `publicKeyCredentialParameters` (the key types, each a `type` and a COSE `alg`), and `residentKey` and `userVerification`, each `nil` when the server sends none. Your app builds the platform request from them, as the `registrationRequest()` helper in the sample below does. The platform request has no input for `relyingPartyName`, `publicKeyCredentialParameters`, `residentKey` and `timeout`. System passkeys are always discoverable, and they always use ES256 (`alg` `-7`): offer the passkey only when `publicKeyCredentialParameters` lists it, because the server can't accept a passkey of another key type. The SDK doesn't impose a timeout of its own.
+
+If the offer is malformed, because a required value is missing or has the wrong type, a value isn't one your SDK version recognises, or no key type is usable, `passkey` is `nil` and `.confirmSignup` is still offered, so the user can sign up without a passkey. The SDK logs a warning to the unified log (category `Configuration`) that never contains the challenge or the user. Key types other than `public-key` are skipped.
+
+`SignupPasskeyOffer.requestJson` is the complete options object the server sent, as a JSON string. Use it if your app runs the passkey ceremony with its own WebAuthn code instead of the system request built from `options`. It holds the challenge and the user handle, so don't log it.
+
+Create the passkey only when the user chose to. The system creates it on the device before the server sees it, so if the request then fails with any error, the passkey stays on the device. `confirmSignup(passkey:)` has no `password:`: the server ignores a password sent with a passkey, so a user who wants a password uses `confirmSignup(password:)` instead. Create the passkey from the latest `.confirmSignup` that carries a `passkey`: the server can ignore a passkey it didn't offer in this sign-up.
+
+The SDK checks the registration before it sends it: it needs a credential ID, client data and an attestation object, and they must fit the server's limits once encoded (1364, 1000 and 2000 characters). Otherwise the request fails locally with `.invalidInput` and nothing is sent.
+
+**Remove a leftover passkey.** After a rejected registration, or any other error after the passkey was created, remove that passkey from the device. Then create a new passkey to retry, or finish with a password or, when the connection doesn't require one, without a credential. To remove it, report it to the system as unknown with `ASCredentialDataManager().reportUnknownPublicKeyCredential(relyingPartyIdentifier:credentialID:)`, passing the offer's `relyingPartyId` and the registration's `credentialID`. It needs iOS 26.2, macOS 26.2 or visionOS 26.2. On 26.0 and 26.1 the same method is on `ASCredentialUpdater`, which 26.2 deprecated in favor of `ASCredentialDataManager`. The call is a report: the user's credential manager decides whether to hide or remove the passkey, and it does so in the background, without showing anything. Before 26.0 an app can't remove it, and the user can delete it in the system's Passwords settings.
+
+The sample below leaves every decision to your UI. An offer without ES256 returns `.unsupportedKeyType` before the system UI opens. When the user cancels the system UI, it returns the confirm step to show again, and any other failure of the system UI is rethrown, for your UI to show. When the request fails, it removes the passkey it created first, then returns the confirm step, so the user can create a new passkey or enter a password when the connection requires one.
+
+```swift
+// Compile this code only for iOS, macOS and visionOS: wrap it in `#if !os(tvOS) && !os(watchOS)`
+// if your app also targets tvOS or watchOS.
+import AuthenticationServices
+
+enum PasskeySignUpResult {
+    /// The account is created and the user is signed in.
+    case signedIn(Credentials)
+    /// Show the confirm step from these `nextActions` again: the passkey, a password or, when the connection doesn't
+    /// require one, no credential.
+    case showConfirmStep([NextAction])
+    /// The offer doesn't list ES256, the only key type system passkeys use. Nothing was created or sent: sign up with a
+    /// password or, when the connection doesn't require one, without a credential.
+    case unsupportedKeyType
+}
+
+@MainActor
+@available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+func signUp(creatingPasskeyFor offer: SignupPasskeyOffer,
+            currentActions: [NextAction],
+            sheet: PasskeyRegistrationSheet) async throws -> PasskeySignUpResult {
+    // System passkeys always use ES256 (alg -7). Without it in the offer, the server can't accept the passkey.
+    guard offer.options.publicKeyCredentialParameters.contains(where: { $0.alg == -7 }) else {
+        return .unsupportedKeyType
+    }
+    let registration: ASAuthorizationPlatformPublicKeyCredentialRegistration
+    do {
+        registration = try await sheet.registration(for: offer.options)
+    } catch let error as ASAuthorizationError where error.code == .canceled {
+        // The user cancelled. Nothing was sent and the session is still valid: show the same confirm step again.
+        return .showConfirmStep(currentActions)
+    } catch {
+        // The system UI failed for another reason. No passkey was created and nothing was sent, so the session is still
+        // valid: rethrow, so your UI can show the error and the same confirm step.
+        throw error
+    }
+    do {
+        return .signedIn(try await client.confirmSignup(passkey: registration).start())
+    } catch let error as EmbeddedAuthError {
+        // The passkey is on the device whatever the error was: remove it before you retry.
+        await removeLeftoverPasskey(registration, relyingPartyId: offer.options.relyingPartyId)
+        guard case .insufficientAuthorization(.passkeyRegistrationFailed, let nextActions) = error.reason else { throw error }
+        // The server rejected the registration. When nextActions has a .confirmSignup with a passkey offer, your UI can
+        // create a new passkey from it. It can also sign up with a password or, when none is required, without one.
+        return .showConfirmStep(nextActions)
+    }
+}
+
+/// Asks the system to remove a passkey the server didn't accept.
+@available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+func removeLeftoverPasskey(_ registration: ASAuthorizationPlatformPublicKeyCredentialRegistration,
+                           relyingPartyId: String) async {
+    if #available(iOS 26.2, macOS 26.2, visionOS 26.2, *) {
+        try? await ASCredentialDataManager().reportUnknownPublicKeyCredential(relyingPartyIdentifier: relyingPartyId,
+                                                                              credentialID: registration.credentialID)
+    } else if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
+        // The same report on 26.0 and 26.1, where it is on ASCredentialUpdater. Version 26.2 deprecated that type.
+        try? await ASCredentialUpdater().reportUnknownPublicKeyCredential(relyingPartyIdentifier: relyingPartyId,
+                                                                          credentialID: registration.credentialID)
+    }
+    // Before 26.0 an app can't remove it: the user can delete it in the Passwords settings.
+}
+
+@MainActor
+@available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+final class PasskeyRegistrationSheet: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private var continuation: CheckedContinuation<ASAuthorizationPlatformPublicKeyCredentialRegistration, Error>?
+    private var controller: ASAuthorizationController?
+
+    func registration(for options: PasskeyCreationOptions) async throws -> ASAuthorizationPlatformPublicKeyCredentialRegistration {
+        try await withCheckedThrowingContinuation { continuation in
+            // Only one ceremony at a time: end a pending one first, so its caller never waits forever.
+            if let pending = self.continuation {
+                self.continuation = nil
+                pending.resume(throwing: CancellationError())
+            }
+            self.continuation = continuation
+            let controller = ASAuthorizationController(authorizationRequests: [options.registrationRequest()])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            self.controller = controller
+            controller.performRequests()
+        }
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithAuthorization authorization: ASAuthorization) {
+        // A ceremony replaced by a newer one must not resume the newer one's continuation.
+        guard controller === self.controller else { return }
+        if let registration = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialRegistration {
+            continuation?.resume(returning: registration)
+        } else {
+            continuation?.resume(throwing: ASAuthorizationError(.failed))
+        }
+        continuation = nil
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        guard controller === self.controller else { return }
+        continuation?.resume(throwing: error)
+        continuation = nil
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        // … return the window of your app …
+    }
+}
+
+// Your helper, not part of the SDK: builds the platform request from the options the server sent.
+@available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+extension PasskeyCreationOptions {
+    func registrationRequest() -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest {
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: relyingPartyId)
+        let request = provider.createCredentialRegistrationRequest(challenge: challengeData, name: userName, userID: userId)
+        request.displayName = userDisplayName
+        switch userVerification {
+        case .required:
+            request.userVerificationPreference = .required
+        case .discouraged:
+            request.userVerificationPreference = .discouraged
+        case .preferred, nil:
+            request.userVerificationPreference = .preferred
+        }
+        return request
+    }
+}
+```
+
+<details>
+  <summary>Using callbacks</summary>
+
+```swift
+if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) {
+    // `registration` comes from the ASAuthorizationControllerDelegate.
+    client.confirmSignup(passkey: registration).start { result in
+        switch result {
+        case .success(let credentials):
+            // The account is created and the user is signed in
+            _ = credentials
+        case .failure(let error):
+            switch error.reason {
+            case .insufficientAuthorization(.passkeyRegistrationFailed, let nextActions):
+                // Remove the rejected passkey (see removeLeftoverPasskey above), then show the confirm step from
+                // nextActions: create a new passkey if it has a passkey offer, or call confirmSignup(password:) to
+                // sign up with a password or, when none is required, without one.
+                _ = nextActions
+            case .network:
+                // The session is kept, but the passkey is on the device and the SDK does not keep the registration:
+                // remove the passkey, then create a new one to retry.
+                break
+            default:
+                print("Failed with: \(error)")
+            }
+        }
+    }
+}
+```
+</details>
+
+**What to expect**
+
+| Outcome | What happens |
+|---|---|
+| Success | `confirmSignup(passkey:)` returns `Credentials`. The SDK clears the session after the token exchange succeeds. |
+| The user cancels the system UI | Nothing was sent to Auth0 and the session is still valid. Show the UI again, or call `confirmSignup(password:)` to sign up without a passkey. |
+| `.insufficientAuthorization(.passkeyRegistrationFailed, nextActions)` | The server rejected the registration. The SDK adopts the rotated session. Remove the rejected passkey from the device. Create a new passkey to retry only when `nextActions` has a `.confirmSignup` with a `passkey` offer, which carries the new challenge. Otherwise, or to skip the passkey, call `confirmSignup(password:)` to sign up with a password or, when none is required, without one. |
+| `.invalidInput(message)` | A local check failed, for example the registration has no attestation object or is over the server's limits. Nothing was sent and the session is kept. The message never contains passkey data. The passkey was already created: remove it before you create a new one. |
+| `.network` | The request failed before an answer arrived. The session is kept. The passkey is on the device and the SDK doesn't keep the registration: remove the passkey, then create a new one to retry. If the failure hit the final token exchange, the server decides whether it can still complete, so be ready to start over. |
+| `.accessDenied`, `.invalidRequest`, `.tooManyAttempts`, `.tooManyLogins`, `.ipBlocked`, `.unknown` | The flow has ended. Start over with `authorize()`. A passkey created before it ended stays on the device: remove it. |
+
+`confirmSignup(passkey:)` needs an active session and fails locally with `.noActiveSession` otherwise, like the other steps.
+
 #### MFA flows
 
-After the primary factor succeeds the server may require a second factor. The `nextActions` in the continuation will include the user's eligible MFA factors. Handle them just like any other continuation step.
+After the primary factor succeeds the server may require a second factor. The `nextActions` in the continuation will include the user's eligible MFA factors. Handle them just like any other continuation step: an email or phone code as in [Email code](#email-code) and [Phone code](#phone-code), an authenticator app code as in [Authenticator app code](#authenticator-app-code).
 
 **Push notification (polling)**
+
+When `nextActions` has `.challengePush(index:name:)`, call `challengePush(index:)` with its `index` unchanged. The server sends the push to the device named `name` and the request continues with `.verifyOob(pollInMs:)`. Then poll `verifyOob()`: it returns `Credentials` once the user approves, continues with `.authorizationPending` while they haven't, and ends with `.authorizationRejected` if they deny it or `.challengeExpired` if it times out.
 
 ```swift
 func pollForPushApproval(pollInMs: Int) async throws -> Credentials {
@@ -697,6 +1022,8 @@ func pollForPushApproval(pollInMs: Int) async throws -> Credentials {
 ```
 
 **Recovery code (with rotation)**
+
+When `nextActions` has `.verifyRecoveryCode`, call `verifyRecoveryCode(_:)`. The server accepts the code, rotates it, and the request continues with `.confirmRecoveryCode(newCode:)`. Show `newCode` to the user and call `confirmRecoveryCode()` after they have recorded it: it returns `Credentials`. The old code no longer works.
 
 ```swift
 // Step 1: submit the current recovery code
@@ -779,6 +1106,7 @@ do {
 | `authorization_pending` | `.authorizationPending` | The push notification has not been approved yet. | Wait for the `pollInMs` from `.verifyOob(pollInMs:)`, then call `verifyOob()` again. |
 | `invalid_identifier_or_password` | `.invalidIdentifierOrPassword` | The identifier (email, phone or username) or the password was rejected. It is ambiguous on purpose, so a wrong password and an unknown user look the same. | Show a generic "incorrect username or password" message and present `nextActions` again; it holds `.verifyPassword`. |
 | `invalid_passkey` | `.invalidPasskey` | The passkey assertion could not be verified. The server doesn't say why. | Show the passkey UI again with the **new** options in `nextActions`, or offer another entry. The server may not offer the passkey again. |
+| `passkey_registration_failed` | `.passkeyRegistrationFailed` | The passkey registration of a sign-up was rejected. | Remove the rejected passkey from the device. When `nextActions` has a `.confirmSignup` with a `passkey` offer, create a new passkey from its options and call `confirmSignup(passkey:)`. Otherwise, or to skip the passkey, call `confirmSignup(password:)` to sign up without one. See [Sign up with a passkey](#sign-up-with-a-passkey). |
 | `slow_down` | `.slowDown` | `verifyOob()` was called before `pollInMs` elapsed. | Wait longer than before, then poll again. |
 | `password_required` | `.passwordRequired` | `confirmSignup` was called without a password, but the connection requires one. | Ask for a password and call `confirmSignup(password:)` again. |
 | `password_not_accepted` | `.passwordNotAccepted` | `confirmSignup(password:)` was called with a password, but the connection does not collect one. | Call `confirmSignup(password: nil)` without a password. |
@@ -796,6 +1124,9 @@ case .invalidIdentifierOrCode, .invalidCode, .invalidIdentifierOrPassword:
 case .invalidPasskey:
     // The passkey couldn't be verified — run the passkey UI again with the new options in nextActions, or offer
     // another entry. Never reuse the previous assertion or options.
+    break
+case .passkeyRegistrationFailed:
+    // Only returned by confirmSignup(passkey:) — see "Sign up with a passkey".
     break
 #endif
 case .authorizationPending, .slowDown:
