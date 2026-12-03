@@ -262,6 +262,49 @@ class SensitiveDataRedactorSpec: QuickSpec {
                     expect(result).to(contain("action:confirm:recovery-code:v1"))
                 }
 
+                it("should redact the uri of an authenticator app enrollment nested inside next array") {
+                    let json = """
+                    {
+                        "error": "insufficient_authorization",
+                        "next": [
+                            {
+                                "action": "action:confirm:totp:v1",
+                                "uri": "otpauth://totp/Auth0:alice?secret=SHARED-TOTP-SECRET&issuer=Auth0"
+                            }
+                        ]
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("SHARED-TOTP-SECRET"))
+                    expect(result).to(contain("<REDACTED>"))
+                    expect(result).to(contain("action:confirm:totp:v1"))
+                }
+
+                it("should redact the uri of a push enrollment and keep the poll interval") {
+                    let json = """
+                    {
+                        "next": [
+                            {
+                                "action": "action:verify:oob:v1",
+                                "poll_in_ms": 2000,
+                                "uri": "otpauth://guardian?enrollment_tx_id=PUSH-ENROLLMENT-SECRET"
+                            }
+                        ]
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("PUSH-ENROLLMENT-SECRET"))
+                    expect(result).to(contain("poll_in_ms"))
+                }
+
                 it("should redact auth_session nested in a dict") {
                     let json = """
                     {
