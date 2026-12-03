@@ -52,7 +52,12 @@ extension Auth0EmbeddedAuth {
                 callback(.failure(EmbeddedAuthError(from: response)))
                 return
             }
-            exchange(code: body.authorizationCode, verifier: verifier).start { [self] exchangeResult in
+            exchange(code: body.authorizationCode, verifier: verifier).start { [weak self] exchangeResult in
+                guard let self else {
+                    // The client is gone, so there is no session to clear: deliver the answer as it is.
+                    callback(exchangeResult)
+                    return
+                }
                 switch exchangeResult {
                 case .success(let credentials):
                     transactionState = nil

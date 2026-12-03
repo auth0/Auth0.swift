@@ -42,7 +42,7 @@ struct EmbeddedAuthStateTests {
 
     private func passwordFlag(of error: EmbeddedAuthError) -> Bool? {
         guard case .insufficientAuthorization(_, let actions) = error.reason else { return nil }
-        for case .confirmSignup(let password) in actions { return password?.isRequired }
+        for case .confirmSignup(let password, _) in actions { return password?.isRequired }
         return nil
     }
 

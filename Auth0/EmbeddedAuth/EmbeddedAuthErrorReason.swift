@@ -83,11 +83,13 @@ public enum EmbeddedAuthErrorReason: Sendable {
     ///
     /// The session is preserved — retrying the same step is safe. That includes the final token exchange of
     /// ``EmbeddedAuth/verifyOtp(_:type:)``, ``EmbeddedAuth/verifyPassword(_:)``, ``EmbeddedAuth/verifyOob()``,
-    /// ``EmbeddedAuth/confirmRecoveryCode()``, ``EmbeddedAuth/confirmSignup(password:)`` and `verifyPasskey(_:)`.
+    /// ``EmbeddedAuth/confirmRecoveryCode()``, ``EmbeddedAuth/confirmSignup(password:)``,
+    /// `confirmSignup(passkey:)` and `verifyPasskey(_:)`.
     ///
     /// The SDK never keeps the password given to ``EmbeddedAuth/confirmSignup(password:)``, so pass it again when you retry.
-    /// The SDK doesn't keep a passkey assertion, so retrying `verifyPasskey(_:)` means passing the same assertion
-    /// again; if the failure hit the token exchange, the server decides whether it still accepts it.
+    /// The SDK doesn't keep a passkey assertion, so retrying `verifyPasskey(_:)` means passing the same one again; if
+    /// the failure hit the token exchange, the server decides whether it still accepts it. After a failed
+    /// `confirmSignup(passkey:)`, remove the passkey it was given from the device and create a new one to retry.
     case network
 
     /// Client-side guard: no flow is in progress.
@@ -154,6 +156,16 @@ public enum EmbeddedAuthErrorReason: Sendable {
         ///
         /// This case only exists where passkeys are supported: iOS, macOS, Mac Catalyst and visionOS.
         case invalidPasskey
+
+        /// The server rejected the passkey registration of a sign-up.
+        ///
+        /// Remove the rejected passkey from the device. Create a new passkey to retry with `confirmSignup(passkey:)` only
+        /// when `nextActions` has ``NextAction/confirmSignup(password:passkey:)`` with a `passkey` offer, which carries
+        /// the new challenge. Otherwise, or to skip the passkey, call ``EmbeddedAuth/confirmSignup(password:)`` to sign
+        /// up with a password or, when none is required, without one.
+        ///
+        /// This case only exists where passkeys are supported: iOS, macOS, Mac Catalyst and visionOS.
+        case passkeyRegistrationFailed
         #endif
     }
 }

@@ -68,20 +68,34 @@ public enum NextAction: Sendable, Equatable {
     /// Offered alongside the identify steps when the connection allows self-registration. Calling
     /// ``EmbeddedAuth/signup()`` does not create the account yet: the server answers with the steps needed to
     /// register (for example identifying the new user and verifying a one-time code). Once the user completes them,
-    /// the server offers ``confirmSignup(password:)``.
+    /// the server offers ``confirmSignup(password:passkey:)``.
     ///
     /// - Parameters:
     ///   - identifiers:         The identifiers the server accepts for registration, each flagged as required or optional.
     ///     Identifiers this SDK version does not recognise are left out, so the list can be empty.
     ///   - passwordRequirement: Whether the connection collects a password at registration, so the first screen can tell the
-    ///     user that a password is coming. The password itself is collected at the last step, see ``confirmSignup(password:)``.
-    case signup(identifiers: [SignupIdentifier], passwordRequirement: CredentialRequirement)
+    ///     user that a password is coming. The password itself is collected at the last step, see
+    ///     ``confirmSignup(password:passkey:)``.
+    ///   - passkeyRequirement:  Whether the connection offers to create a passkey at registration, so the first screen can
+    ///     plan a passkey sign-up. ``CredentialRequirement/none`` when it offers none; the server currently always sends
+    ///     a passkey as not required, so it is ``CredentialRequirement/optional`` otherwise. It is the server's
+    ///     announcement, also on a platform or an OS version without passkeys, where
+    ///     ``confirmSignup(password:passkey:)`` never carries a passkey offer.
+    case signup(identifiers: [SignupIdentifier], passwordRequirement: CredentialRequirement, passkeyRequirement: CredentialRequirement)
 
-    /// Server expects ``EmbeddedAuth/confirmSignup(password:)`` to be called to finish registration and sign the user in.
+    /// Server expects the registration to be confirmed to finish it and sign the user in.
     ///
-    /// - Parameter password: What to ask the user for, or `nil` when the connection does not collect a password at
-    ///   registration. When it is `nil`, call ``EmbeddedAuth/confirmSignup(password:)`` with `nil`.
-    case confirmSignup(password: SignupPassword?)
+    /// Call ``EmbeddedAuth/confirmSignup(password:)``, or `confirmSignup(passkey:)` when `passkey` is set and the user
+    /// created one. A passkey replaces the password, and also satisfies a required one.
+    ///
+    /// - Parameters:
+    ///   - password: What to ask the user for, or `nil` when the connection does not collect a password at registration
+    ///     or its password hints can't be read. A `nil` doesn't lift a password requirement: call
+    ///     ``EmbeddedAuth/confirmSignup(password:)`` with `nil` only when the sign-up can finish without one.
+    ///   - passkey:  The passkey the connection offers to create, or `nil` when it offers none, when the offer can't be
+    ///     read (the SDK logs a warning), or where `confirmSignup(passkey:)` isn't available: tvOS, watchOS, and iOS
+    ///     before 16.6, macOS before 13.5.
+    case confirmSignup(password: SignupPassword?, passkey: SignupPasskeyOffer?)
 
     #if PASSKEYS_PLATFORM
     /// Server offers passkey sign-in: show the system passkey UI built from `options`, then call
@@ -102,6 +116,7 @@ public enum NextAction: Sendable, Equatable {
     ///     passkey ceremony with its own WebAuthn code instead of building the system request from `options`. It holds
     ///     the challenge, so don't log it, and use it for one attempt only.
     case verifyPasskey(options: PasskeyRequestOptions, requestJson: String)
+
     #endif
 
     /// An action string the SDK does not recognise — preserved for forward compatibility.
@@ -111,7 +126,7 @@ public enum NextAction: Sendable, Equatable {
 
 // MARK: - SignupIdentifier
 
-/// An identifier the server accepts when registering a new user, as offered by ``NextAction/signup(identifiers:passwordRequirement:)``.
+/// An identifier the server accepts when registering a new user, as offered by ``NextAction/signup(identifiers:passwordRequirement:passkeyRequirement:)``.
 public struct SignupIdentifier: Sendable, Equatable {
 
     /// The kind of identifier. Never ``IdentifierType/username``: the server does not offer username sign-up.
@@ -134,7 +149,7 @@ public struct SignupIdentifier: Sendable, Equatable {
 
 // MARK: - CredentialRequirement
 
-/// Whether a connection collects a credential, such as a password, and whether the user must provide it.
+/// Whether a connection collects a credential, such as a password or a passkey, and whether the user must provide it.
 ///
 /// - Note: Because this type has a `none` case, write `CredentialRequirement.none` (or rely on the type being known
 ///   from context) rather than `.none` where the value is wrapped in an `Optional`, which Swift reads as
@@ -155,7 +170,7 @@ public enum CredentialRequirement: Sendable, Equatable {
 // MARK: - SignupPassword
 
 /// What the app needs to collect when the connection asks for a password at the last step of a sign-up, as offered by
-/// ``NextAction/confirmSignup(password:)``.
+/// ``NextAction/confirmSignup(password:passkey:)``.
 ///
 /// The hints in ``complexity`` are advisory, so the app can guide the user as they type. The server is authoritative:
 /// a password that satisfies the hints can still be rejected, in which case the request fails with
@@ -164,9 +179,11 @@ public struct SignupPassword: Sendable, Equatable {
 
     /// Whether the user must provide a password.
     ///
-    /// When `false` the user can skip it by calling ``EmbeddedAuth/confirmSignup(password:)`` with `nil`.
+    /// When `false` the user can skip it by calling ``EmbeddedAuth/confirmSignup(password:)`` with `nil`. When the
+    /// next action carries a passkey offer, the user can sign up with `confirmSignup(passkey:)` instead, even if the
+    /// password is required.
     ///
-    /// The server does not repeat this flag when it offers ``NextAction/confirmSignup(password:)``. The SDK takes it from the
+    /// The server does not repeat this flag when it offers ``NextAction/confirmSignup(password:passkey:)``. The SDK takes it from the
     /// flow so far: it is `true` only when the sign-up offer said the password is required, or when the server has
     /// already answered a confirmation with
     /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/passwordRequired``. Otherwise it is `false`, and a skipped
