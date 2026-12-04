@@ -1,5 +1,27 @@
 # Change Log
 
+## [3.3.1](https://github.com/auth0/Auth0.swift/tree/3.3.1) (2026-11-12)
+[Full Changelog](https://github.com/auth0/Auth0.swift/compare/3.3.0...3.3.1)
+
+**Fixed**
+- fix: keep the app running while the Credentials Manager renews credentials [\#1321](https://github.com/auth0/Auth0.swift/pull/1321) ([Anzormumladze](https://github.com/Anzormumladze))
+
+**Docs** 
+- docs: mark the My Account Profile API as Beta [\#1330](https://github.com/auth0/Auth0.swift/pull/1330) ([NandanPrabhu](https://github.com/NandanPrabhu))
+
+## [3.3.0](https://github.com/auth0/Auth0.swift/tree/3.3.0) (2026-11-04)
+[Full Changelog](https://github.com/auth0/Auth0.swift/compare/3.2.0...3.3.0)
+
+**Added**
+- feat: add My Account Profile GET and PATCH APIs [\#1308](https://github.com/auth0/Auth0.swift/pull/1308) ([NandanPrabhu](https://github.com/NandanPrabhu))
+
+## [3.2.0](https://github.com/auth0/Auth0.swift/tree/3.2.0) (2026-10-22)
+[Full Changelog](https://github.com/auth0/Auth0.swift/compare/3.1.0...3.2.0)
+
+**Added**
+- feat: passkey identifier verification (delivery_method, OTP verification, resend) [\#1303](https://github.com/auth0/Auth0.swift/pull/1303) ([NandanPrabhu](https://github.com/NandanPrabhu))
+- docs: add Experiment Center usage example [\#1284](https://github.com/auth0/Auth0.swift/pull/1284) ([utkrishtsahu](https://github.com/utkrishtsahu))
+
 ## [3.1.0](https://github.com/auth0/Auth0.swift/tree/3.1.0) (2026-08-19)
 [Full Changelog](https://github.com/auth0/Auth0.swift/compare/3.0.2...3.1.0)
 

@@ -18,7 +18,8 @@ fileprivate extension Request where T == AnyJSON, E == AuthenticationError {
          method: String = "GET",
          parameters: [String: Any] = [:],
          headers: [String: String] = [:],
-         dpop: DPoP? = nil) {
+         dpop: DPoP? = nil,
+         alwaysSendsBody: Bool = false) {
         self.init(session: session,
                   url: url,
                   method: method,
@@ -27,7 +28,8 @@ fileprivate extension Request where T == AnyJSON, E == AuthenticationError {
                   headers: headers,
                   logger: nil,
                   auth0ClientInfo: Auth0ClientInfo(),
-                  dpop: dpop)
+                  dpop: dpop,
+                  alwaysSendsBody: alwaysSendsBody)
     }
 
 }
@@ -54,6 +56,55 @@ class RequestSpec: QuickSpec {
         afterEach {
             NetworkStub.clearStubs()
             URLProtocol.unregisterClass(StubURLProtocol.self)
+        }
+
+        describe("request body") {
+
+            func body(of request: any Requestable<AnyJSON, AuthenticationError>) -> String? {
+                return (request as? Request<AnyJSON, AuthenticationError>)?.request.httpBody
+                    .flatMap { String(data: $0, encoding: .utf8) }
+            }
+
+            it("should not send a body when the parameters are empty") {
+                expect(body(of: Request(method: "PATCH"))).to(beNil())
+                expect(body(of: Request(method: "POST"))).to(beNil())
+                expect(body(of: Request(method: "DELETE"))).to(beNil())
+            }
+
+            it("should not send a body by default when the parameters are empty") {
+                for method in ["POST", "PUT", "PATCH", "DELETE"] {
+                    // The production initializer without `alwaysSendsBody`, as every SDK call site except updateUserProfile uses it.
+                    let request = Request<AnyJSON, AuthenticationError>(session: .shared, url: Url, method: method, handle: plainJson,
+                                                                        logger: nil, auth0ClientInfo: Auth0ClientInfo())
+                    expect(request.request.httpBody).to(beNil())
+                }
+            }
+
+            it("should send the parameters as the body when they are not empty") {
+                expect(body(of: Request(method: "PATCH", parameters: ["foo": "bar"]))) == #"{"foo":"bar"}"#
+            }
+
+            it("should send an empty JSON object when asked to and the parameters are empty") {
+                expect(body(of: Request(method: "PATCH", alwaysSendsBody: true))) == "{}"
+            }
+
+            it("should send the parameters when asked to send a body and they are not empty") {
+                expect(body(of: Request(method: "PATCH", parameters: ["foo": "bar"], alwaysSendsBody: true))) == #"{"foo":"bar"}"#
+            }
+
+            it("should not send a body or query parameters for a GET request even when asked to") {
+                let request = Request(method: "GET", alwaysSendsBody: true)
+                expect(body(of: request)).to(beNil())
+                expect((request as Request<AnyJSON, AuthenticationError>).request.url?.query).to(beNil())
+            }
+
+            it("should keep sending the empty JSON object after the request is modified") {
+                let request = Request(method: "PATCH", alwaysSendsBody: true)
+                expect(body(of: request.headers(["X-Test": "1"]))) == "{}"
+                expect(body(of: request.requestValidators([]))) == "{}"
+                expect(body(of: request.parameters([:]))) == "{}"
+            }
+
         }
 
         describe("create and update request") {
@@ -530,6 +581,67 @@ class RequestSpec: QuickSpec {
 
         }
         #endif
+
+        describe("request validators") {
+
+            let validationError = AuthenticationError(info: ["error": "invalid_request", "error_description": "Rejected"],
+                                                      statusCode: 0)
+
+            struct RejectingValidator: RequestValidator {
+                let error: AuthenticationError
+                func validate() throws { throw error }
+            }
+
+            func expectRejectedWithoutSending(_ request: any Requestable<AnyJSON, AuthenticationError>) {
+                var requestSent = false
+                NetworkStub.addStub(condition: { $0.isHost(Url.host!) }, response: { _ in
+                    requestSent = true
+                    return apiSuccessResponse(json: ["foo": "bar"])(URLRequest(url: Url))
+                })
+
+                waitUntil(timeout: Timeout) { done in
+                    request.start { result in
+                        // The request wraps what a validator throws as the cause of its own error
+                        if case .failure(let error) = result {
+                            expect((error.cause as? AuthenticationError)?.localizedDescription) == "Rejected"
+                        } else {
+                            fail("Expected failure")
+                        }
+                        done()
+                    }
+                }
+
+                expect(requestSent) == false
+            }
+
+            it("should run the validators and not send the request when one fails") {
+                expectRejectedWithoutSending(Request().requestValidators([RejectingValidator(error: validationError)]))
+            }
+
+            it("should keep the validators when extra parameters are added") {
+                expectRejectedWithoutSending(Request()
+                    .requestValidators([RejectingValidator(error: validationError)])
+                    .parameters(["foo": "bar"]))
+            }
+
+            it("should keep the validators when extra headers are added") {
+                expectRejectedWithoutSending(Request()
+                    .requestValidators([RejectingValidator(error: validationError)])
+                    .headers(["foo": "bar"]))
+            }
+
+            it("should keep the validators when more validators are added") {
+                struct PassingValidator: RequestValidator {
+                    func validate() throws {}
+                }
+
+                expectRejectedWithoutSending(Request()
+                    .requestValidators([RejectingValidator(error: validationError)])
+                    .requestValidators([PassingValidator()])
+                    .requestValidators([]))
+            }
+
+        }
 
         describe("main thread callback execution") {
 
