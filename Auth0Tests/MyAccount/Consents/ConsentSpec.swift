@@ -44,13 +44,26 @@ class ConsentSpec: QuickSpec {
 
             it("should expose nested authorization details") {
                 let details = try decode(ConsentJSON).requestedDetails.authorizationDetails
-                expect(details?.first?["type"]) == .string("money_transfer")
-                guard case .object(let amount)? = details?.first?["instructedAmount"],
-                      case .string(let value)? = amount["amount"] else {
-                    fail("Expected instructedAmount.amount to be a string")
-                    return
-                }
-                expect(value) == "123.50"
+                expect(details?.first?["type"] as? String) == "money_transfer"
+                let amount = details?.first?["instructedAmount"] as? [String: Any]
+                expect(amount?["amount"] as? String) == "123.50"
+                expect(amount?["currency"] as? String) == "EUR"
+            }
+
+            it("should decode numbers, bools, arrays and null as native types") {
+                let json = "{\"authorization_details\":[{\"n\":1,\"f\":1.5,\"t\":true,\"z\":0,\"a\":[1,\"x\",false],\"nil\":null}]}"
+                let item = try decode(consentJSON(details: json)).requestedDetails.authorizationDetails?.first
+                expect(item?["n"] as? Int) == 1
+                expect(item?["f"] as? Double) == 1.5
+                expect(item?["z"] as? Int) == 0
+                expect(item?["t"] as? Bool) == true
+                let array = item?["a"] as? [Any]
+                expect(array?.count) == 3
+                expect(array?[0] as? Int) == 1
+                expect(array?[1] as? String) == "x"
+                expect(array?[2] as? Bool) == false
+                expect(item?.keys.contains("nil")) == true
+                expect(item?["nil"] is NSNull) == true
             }
 
             it("should decode dates without fractional seconds and keep the raw string") {

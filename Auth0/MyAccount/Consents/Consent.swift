@@ -1,7 +1,7 @@
 import Foundation
 
 /// A pending consent request that the user can approve or deny.
-public struct Consent: Decodable, Sendable, Equatable, Identifiable {
+public struct Consent: Decodable, @unchecked Sendable, Identifiable {
 
     /// The unique identifier of the consent, e.g. `cns_a39aZZt4Vh7KRMbxZt8wVE`.
     public let id: String
@@ -42,7 +42,7 @@ public struct Consent: Decodable, Sendable, Equatable, Identifiable {
 }
 
 /// The details of the action a ``Consent`` asks the user to approve.
-public struct ConsentRequestedDetails: Decodable, Sendable, Equatable {
+public struct ConsentRequestedDetails: Decodable, @unchecked Sendable {
 
     /// The message to display to the user.
     public let bindingMessage: String?
@@ -57,7 +57,7 @@ public struct ConsentRequestedDetails: Decodable, Sendable, Equatable {
     ///
     /// This is `nil` when the field is absent or when its value is not an array of objects, for example when the
     /// server returns a string reference ID.
-    public let authorizationDetails: [[String: JSONValue]]?
+    public let authorizationDetails: [[String: Any]]?
 
     enum CodingKeys: String, CodingKey {
         case bindingMessage = "binding_message"
@@ -73,7 +73,51 @@ public struct ConsentRequestedDetails: Decodable, Sendable, Equatable {
         bindingMessage = try values.decodeIfPresent(String.self, forKey: .bindingMessage)
         audience = try values.decodeIfPresent(String.self, forKey: .audience)
         scope = try values.decodeIfPresent([String].self, forKey: .scope)
-        authorizationDetails = try? values.decodeIfPresent([[String: JSONValue]].self, forKey: .authorizationDetails)
+        let details = try? values.decodeIfPresent([[String: AnyJSON]].self, forKey: .authorizationDetails)
+        authorizationDetails = details?.map { $0.mapValues(\.value) }
+    }
+
+}
+
+/// Decodes any JSON value into its natural Foundation type.
+private struct AnyJSON: Decodable {
+
+    let value: Any
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
+
+    init(from decoder: Decoder) throws {
+        if let object = try? decoder.container(keyedBy: Key.self) {
+            value = try object.allKeys.reduce(into: [String: Any]()) { result, key in
+                result[key.stringValue] = try object.decode(AnyJSON.self, forKey: key).value
+            }
+            return
+        }
+        if var array = try? decoder.unkeyedContainer() {
+            var items: [Any] = []
+            while !array.isAtEnd {
+                items.append(try array.decode(AnyJSON.self).value)
+            }
+            value = items
+            return
+        }
+        let single = try decoder.singleValueContainer()
+        if single.decodeNil() {
+            value = NSNull()
+        } else if let bool = try? single.decode(Bool.self) {
+            value = bool
+        } else if let int = try? single.decode(Int.self) {
+            value = int
+        } else if let double = try? single.decode(Double.self) {
+            value = double
+        } else {
+            value = try single.decode(String.self)
+        }
     }
 
 }

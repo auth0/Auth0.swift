@@ -837,11 +837,6 @@
 		F5C23C0A9F20FC4B25879408 /* PARTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF123110E42EC5CBB8BF169 /* PARTransaction.swift */; };
 		FC33B42E05F64A93BA452F93 /* JWT+Header.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D6B23D0BBA500074024 /* JWT+Header.swift */; };
 		V17KI34D4PWP799FLD81GPVP /* BiometricPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KDG54I4VDN4TZII38JVUS4AP /* BiometricPolicy.swift */; };
-		A78D390CFD7B2923C649627A /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336465CD6E86A75E6F205B4B /* JSONValue.swift */; };
-		72794A9F3F8C19AA2938D944 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336465CD6E86A75E6F205B4B /* JSONValue.swift */; };
-		ED26C8034172C0428B5FF5FE /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336465CD6E86A75E6F205B4B /* JSONValue.swift */; };
-		96AB5BA56A294725B9424CA7 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336465CD6E86A75E6F205B4B /* JSONValue.swift */; };
-		C3B04EF478BD3D539C241CCF /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336465CD6E86A75E6F205B4B /* JSONValue.swift */; };
 		23D13DEEE18D451454FAE953 /* ConsentDateParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41073DFCD24599E1B2739A6A /* ConsentDateParser.swift */; };
 		0CC78EB89438F6332AC30FA7 /* ConsentDateParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41073DFCD24599E1B2739A6A /* ConsentDateParser.swift */; };
 		08234990075B23DB4DD7D37B /* ConsentDateParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41073DFCD24599E1B2739A6A /* ConsentDateParser.swift */; };
@@ -867,10 +862,6 @@
 		E0FF784139E64BEFDA748BB6 /* RegisteredConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD1C4F5D271BCE65294EB60 /* RegisteredConsentSigningKey.swift */; };
 		B9486D507A99473F67D270A0 /* RegisteredConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD1C4F5D271BCE65294EB60 /* RegisteredConsentSigningKey.swift */; };
 		530C38D7B75EA8520231B3B5 /* RegisteredConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD1C4F5D271BCE65294EB60 /* RegisteredConsentSigningKey.swift */; };
-		BC465EE95B90CAB1B4DEFAEC /* JSONValueSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B1EE7D19DDB04C07559156 /* JSONValueSpec.swift */; };
-		99539DCE840C7E4805886BE0 /* JSONValueSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B1EE7D19DDB04C07559156 /* JSONValueSpec.swift */; };
-		C348CAA5FFE49D95487B1688 /* JSONValueSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B1EE7D19DDB04C07559156 /* JSONValueSpec.swift */; };
-		49764EEAA8FE7FE45F373052 /* JSONValueSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B1EE7D19DDB04C07559156 /* JSONValueSpec.swift */; };
 		D62A5235D0CB3499EE9CCB8D /* ConsentSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1263DB0DE9EF528924A816CC /* ConsentSpec.swift */; };
 		B37BE15848DC7E3C2625F0CA /* ConsentSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1263DB0DE9EF528924A816CC /* ConsentSpec.swift */; };
 		DB86EBDFA7A196333657EF90 /* ConsentSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1263DB0DE9EF528924A816CC /* ConsentSpec.swift */; };
@@ -1269,13 +1260,11 @@
 		DF969CC1E399664370292851 /* GetUserProfileOptions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GetUserProfileOptions.swift; sourceTree = "<group>"; };
 		EF70536F8CF2AB2248C2312B /* PARAuth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARAuth.swift; path = Auth0/PARAuth.swift; sourceTree = SOURCE_ROOT; };
 		KDG54I4VDN4TZII38JVUS4AP /* BiometricPolicy.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BiometricPolicy.swift; sourceTree = "<group>"; };
-		336465CD6E86A75E6F205B4B /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
 		41073DFCD24599E1B2739A6A /* ConsentDateParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentDateParser.swift; sourceTree = "<group>"; };
 		349B2C87590815F68829D69F /* Consent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Consent.swift; sourceTree = "<group>"; };
 		F34EFEAB4456E3B19DC642BA /* ConsentSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentSignature.swift; sourceTree = "<group>"; };
 		7D10F8FB8CABFA203142CA1B /* ConsentDecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentDecision.swift; sourceTree = "<group>"; };
 		9BD1C4F5D271BCE65294EB60 /* RegisteredConsentSigningKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisteredConsentSigningKey.swift; sourceTree = "<group>"; };
-		E4B1EE7D19DDB04C07559156 /* JSONValueSpec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValueSpec.swift; sourceTree = "<group>"; };
 		1263DB0DE9EF528924A816CC /* ConsentSpec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentSpec.swift; sourceTree = "<group>"; };
 		EE38A8EEF934698B850E7774 /* ConsentDecisionSpec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentDecisionSpec.swift; sourceTree = "<group>"; };
 		BBFA6C48068A44DFD02DF7F5 /* RegisteredConsentSigningKeySpec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisteredConsentSigningKeySpec.swift; sourceTree = "<group>"; };
@@ -2042,7 +2031,6 @@
 		CA452AC6DB53E1C10D6D7F5F /* Consents */ = {
 			isa = PBXGroup;
 			children = (
-				336465CD6E86A75E6F205B4B /* JSONValue.swift */,
 				41073DFCD24599E1B2739A6A /* ConsentDateParser.swift */,
 				349B2C87590815F68829D69F /* Consent.swift */,
 				F34EFEAB4456E3B19DC642BA /* ConsentSignature.swift */,
@@ -2056,7 +2044,6 @@
 		F3D84DEFE691A74180C96E5B /* Consents */ = {
 			isa = PBXGroup;
 			children = (
-				E4B1EE7D19DDB04C07559156 /* JSONValueSpec.swift */,
 				1263DB0DE9EF528924A816CC /* ConsentSpec.swift */,
 				EE38A8EEF934698B850E7774 /* ConsentDecisionSpec.swift */,
 				BBFA6C48068A44DFD02DF7F5 /* RegisteredConsentSigningKeySpec.swift */,
@@ -2934,7 +2921,6 @@
 				D59D6C765EB8BB3D079E2C79 /* PasswordEnrollmentChallenge.swift in Sources */,
 				D0D5B6ADC64B62608E2423A3 /* PasswordPolicy.swift in Sources */,
 				A70DE0AD0B5071DB6C6C9649 /* MyAccountProfile.swift in Sources */,
-				A78D390CFD7B2923C649627A /* JSONValue.swift in Sources */,
 				23D13DEEE18D451454FAE953 /* ConsentDateParser.swift in Sources */,
 				EA2D341740C39A02E95CE2BA /* Consent.swift in Sources */,
 				C9546EC2964580E5651DA466 /* ConsentSignature.swift in Sources */,
@@ -3072,7 +3058,6 @@
 				7CCEEC25423F59BCCC0B8B15 /* PasswordEnrollmentChallenge.swift in Sources */,
 				3F2B335116974019B4CAFAFD /* PasswordPolicy.swift in Sources */,
 				DEE5110FF766F3FDF875C54C /* MyAccountProfile.swift in Sources */,
-				72794A9F3F8C19AA2938D944 /* JSONValue.swift in Sources */,
 				0CC78EB89438F6332AC30FA7 /* ConsentDateParser.swift in Sources */,
 				F2E86B5375901A8EC55F8B38 /* Consent.swift in Sources */,
 				0E642A41E9DE02E11EFC1F7B /* ConsentSignature.swift in Sources */,
@@ -3149,7 +3134,6 @@
 				D910B8972D7C4F63D4676047 /* PARUtilsSpec.swift in Sources */,
 				E7CE49014A6C3988CB568B42 /* PARTransactionSpec.swift in Sources */,
 				C2C8D01D435A1F94B294E74A /* MyAccountProfileSpec.swift in Sources */,
-				BC465EE95B90CAB1B4DEFAEC /* JSONValueSpec.swift in Sources */,
 				D62A5235D0CB3499EE9CCB8D /* ConsentSpec.swift in Sources */,
 				0620D345B475C5A5323F0C46 /* ConsentDecisionSpec.swift in Sources */,
 				401149FB157DD786E4E03F2E /* RegisteredConsentSigningKeySpec.swift in Sources */,
@@ -3222,7 +3206,6 @@
 				C63D026CF427EF70E6C4AEDF /* PARUtilsSpec.swift in Sources */,
 				6F69AFC4A286D2D9746FA1AD /* PARTransactionSpec.swift in Sources */,
 				4A5C220A647599F82838123F /* MyAccountProfileSpec.swift in Sources */,
-				99539DCE840C7E4805886BE0 /* JSONValueSpec.swift in Sources */,
 				B37BE15848DC7E3C2625F0CA /* ConsentSpec.swift in Sources */,
 				E6F0C234AC987EAC7E7093A2 /* ConsentDecisionSpec.swift in Sources */,
 				C48556EAE37EC405313C2941 /* RegisteredConsentSigningKeySpec.swift in Sources */,
@@ -3328,7 +3311,6 @@
 				0F6B4AC10673B31597E39278 /* PasswordEnrollmentChallenge.swift in Sources */,
 				A6DB069B95BFEB19BB664627 /* PasswordPolicy.swift in Sources */,
 				C4307F6799B56BFB576B4F5C /* MyAccountProfile.swift in Sources */,
-				ED26C8034172C0428B5FF5FE /* JSONValue.swift in Sources */,
 				08234990075B23DB4DD7D37B /* ConsentDateParser.swift in Sources */,
 				B7023C7A34E8C9AEBE56CD94 /* Consent.swift in Sources */,
 				5F952E66F34A73DB5DDA2BBB /* ConsentSignature.swift in Sources */,
@@ -3436,7 +3418,6 @@
 				BB176C8C5C79D40ECB078E7C /* PasswordEnrollmentChallenge.swift in Sources */,
 				0D773438597F22AF2198B051 /* PasswordPolicy.swift in Sources */,
 				EA0BF9B6212E5929BE8BB0DD /* MyAccountProfile.swift in Sources */,
-				96AB5BA56A294725B9424CA7 /* JSONValue.swift in Sources */,
 				6102C7117EBDDCD5FC9C62B7 /* ConsentDateParser.swift in Sources */,
 				39D14B414238F535789C0C76 /* Consent.swift in Sources */,
 				8AA3144560CD8AE08D90FB86 /* ConsentSignature.swift in Sources */,
@@ -3483,7 +3464,6 @@
 				C12BFE432C352DD400D1CC00 /* NetworkStub.swift in Sources */,
 				5F331B041D4BB78C00AE4382 /* Auth0ClientInfoSpec.swift in Sources */,
 				7BBCC9A238E9F3C148AB4588 /* MyAccountProfileSpec.swift in Sources */,
-				C348CAA5FFE49D95487B1688 /* JSONValueSpec.swift in Sources */,
 				DB86EBDFA7A196333657EF90 /* ConsentSpec.swift in Sources */,
 				CF8E4D99EFFC2DA862EE9F25 /* ConsentDecisionSpec.swift in Sources */,
 				A198A097A07AF435B123D672 /* RegisteredConsentSigningKeySpec.swift in Sources */,
@@ -3632,7 +3612,6 @@
 				2EAEF024401A726FC7100CCD /* PasswordEnrollmentChallenge.swift in Sources */,
 				085D5430CF1CFC03E992568B /* PasswordPolicy.swift in Sources */,
 				46DC36E7F0CEA29B2D66F820 /* MyAccountProfile.swift in Sources */,
-				C3B04EF478BD3D539C241CCF /* JSONValue.swift in Sources */,
 				57CABAB0FE2C4674BF0B0010 /* ConsentDateParser.swift in Sources */,
 				AEA3AA1F090530E3BCCF67DE /* Consent.swift in Sources */,
 				E24C20C903D250E8BD371BC9 /* ConsentSignature.swift in Sources */,
@@ -3706,7 +3685,6 @@
 				47820395033F8A3A8D1CFDFC /* PARUtilsSpec.swift in Sources */,
 				C321EB0B6F2750E8314D3AB2 /* PARTransactionSpec.swift in Sources */,
 				82F1AF10792EF2860F1E832D /* MyAccountProfileSpec.swift in Sources */,
-				49764EEAA8FE7FE45F373052 /* JSONValueSpec.swift in Sources */,
 				1FE5ED9559E020A32DFB3EF2 /* ConsentSpec.swift in Sources */,
 				49E96C5F4A8DEC282328598D /* ConsentDecisionSpec.swift in Sources */,
 				4ED4A80AF4B8D8C26BFA83B6 /* RegisteredConsentSigningKeySpec.swift in Sources */,
