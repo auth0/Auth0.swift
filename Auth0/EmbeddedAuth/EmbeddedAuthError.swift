@@ -35,6 +35,21 @@ public struct EmbeddedAuthError: Auth0APIError, @unchecked Sendable {
         info["error"] as? String ?? unknownError
     }
 
+    /// The error code an Auth0 Action set, or `nil` when it set none.
+    ///
+    /// A post-login deny never carries one. A post-login validation error and a sign-up deny or validation error can.
+    public var customErrorCode: String? {
+        info["custom_error_code"] as? String
+    }
+
+    /// The message an Auth0 Action set with `api.access.deny` or `api.validation.error`, or `nil` when it set none.
+    ///
+    /// It comes with ``EmbeddedAuthErrorReason/accessDenied`` and, at sign-up, with
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/validationError``. Show it to the user; don't log it.
+    public var customErrorMessage: String? {
+        info["custom_error_message"] as? String
+    }
+
     /// A textual representation for debugging purposes.
     ///
     /// - Important: Do not show this to end users — it is for **debugging** only.
@@ -126,6 +141,12 @@ public extension EmbeddedAuthError {
             return .insufficientAuthorization(reason: .tooManyRequests, nextActions: parsedNextActions)
         case (_, "insufficient_authorization", "enrollment_expired"):
             return .insufficientAuthorization(reason: .enrollmentExpired, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "validation_error"):
+            return .insufficientAuthorization(reason: .validationError, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "custom_fields_max_size_exceeded"):
+            return .insufficientAuthorization(reason: .customFieldsMaxSizeExceeded, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "password_leaked"):
+            return .insufficientAuthorization(reason: .passwordLeaked, nextActions: parsedNextActions)
         #if PASSKEYS_PLATFORM
         case (_, "insufficient_authorization", "invalid_passkey"):
             return .insufficientAuthorization(reason: .invalidPasskey, nextActions: parsedNextActions)

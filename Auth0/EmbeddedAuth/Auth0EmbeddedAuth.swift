@@ -167,7 +167,7 @@ final class Auth0EmbeddedAuth: EmbeddedAuth, @unchecked Sendable {
         ])
     }
 
-    func confirmSignup(password: String?) -> Request<Credentials, EmbeddedAuthError> {
+    func confirmSignup(password: String?, customFields: [String: String]) -> Request<Credentials, EmbeddedAuthError> {
         guard let authSession = transactionState?.authSession else { return noActiveSession() }
         var body: [String: Any] = [
             "client_id": clientId,
@@ -175,6 +175,7 @@ final class Auth0EmbeddedAuth: EmbeddedAuth, @unchecked Sendable {
             "auth_session": authSession
         ]
         if let password { body["password"] = password }
+        if !customFields.isEmpty { body["custom_fields"] = customFields }
         return authorizationCodeRequest(body: body, verifier: transactionState?.verifier)
     }
 
@@ -246,7 +247,7 @@ final class Auth0EmbeddedAuth: EmbeddedAuth, @unchecked Sendable {
     }
 
     @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
-    func confirmSignup(passkey: any SignupPasskey) -> Request<Credentials, EmbeddedAuthError> {
+    func confirmSignup(passkey: any SignupPasskey, customFields: [String: String]) -> Request<Credentials, EmbeddedAuthError> {
         guard let authSession = transactionState?.authSession else { return noActiveSession() }
         let verifier = transactionState?.verifier // Read with the session, before the conversion.
         let registration: [String: Any]
@@ -255,12 +256,14 @@ final class Auth0EmbeddedAuth: EmbeddedAuth, @unchecked Sendable {
         } catch {
             return invalidInputRequest(message: error.message)
         }
-        return authorizationCodeRequest(body: [
+        var body: [String: Any] = [
             "client_id": clientId,
             "action": EmbeddedAction.confirmSignup.rawValue,
             "auth_session": authSession,
             "passkey": registration
-        ], verifier: verifier)
+        ]
+        if !customFields.isEmpty { body["custom_fields"] = customFields }
+        return authorizationCodeRequest(body: body, verifier: verifier)
     }
     #endif
 

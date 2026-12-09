@@ -9,7 +9,8 @@ struct SensitiveDataRedactor {
         "authorization_code", "otp", "code", "new_code", "recovery_code",
         "password", "mfa_token", "oob_code", "binding_code",
         "code_verifier", "subject_token", "verification",
-        "authn_response", "challenge", "passkey", "uri"
+        "authn_response", "challenge", "passkey", "uri",
+        "custom_fields", "custom_error_code", "custom_error_message"
     ]
 
     /// Keys that are redacted only inside an object under a given key, because the same name is harmless elsewhere.

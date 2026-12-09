@@ -59,12 +59,14 @@ public enum EmbeddedAuthErrorReason: Sendable {
     /// Terminal: breached password detection blocked the login or the sign-up because the password appears in a data breach.
     ///
     /// The user has to choose a different password before trying again. Start a new flow with
-    /// ``EmbeddedAuth/authorize(connection:)``.
+    /// ``EmbeddedAuth/authorize(connection:)``. At sign-up the server can also keep the flow open, see
+    /// ``InsufficientAuthorization/passwordLeaked``.
     case passwordLeaked
 
     /// Terminal: access denied for a reason not modelled as its own case.
     ///
-    /// Read ``EmbeddedAuthError/debugDescription`` for specifics.
+    /// Read ``EmbeddedAuthError/debugDescription`` for specifics. When an Auth0 Action denied the request, read
+    /// ``EmbeddedAuthError/customErrorMessage`` and ``EmbeddedAuthError/customErrorCode``.
     case accessDenied
 
     /// Terminal: the request was malformed (missing or invalid parameters).
@@ -96,7 +98,8 @@ public enum EmbeddedAuthErrorReason: Sendable {
     /// ``EmbeddedAuth/confirmRecoveryCode()``, ``EmbeddedAuth/confirmTotp(_:)``,
     /// ``EmbeddedAuth/confirmSignup(password:)``, `confirmSignup(passkey:)` and `verifyPasskey(_:)`.
     ///
-    /// The SDK never keeps the password given to ``EmbeddedAuth/confirmSignup(password:)``, so pass it again when you retry.
+    /// The SDK never keeps the password or the custom fields given to ``EmbeddedAuth/confirmSignup(password:customFields:)``,
+    /// so pass them again when you retry.
     /// The SDK doesn't keep a passkey assertion, so retrying `verifyPasskey(_:)` means passing the same one again; if
     /// the failure hit the token exchange, the server decides whether it still accepts it. After a failed
     /// `confirmSignup(passkey:)`, remove the passkey it was given from the device and create a new one to retry.
@@ -173,6 +176,24 @@ public enum EmbeddedAuthErrorReason: Sendable {
         /// again for a new QR code. Unlike an expired push challenge, which fails with
         /// ``EmbeddedAuthErrorReason/challengeExpired``, it doesn't end the flow.
         case enrollmentExpired
+
+        /// An Action rejected the sign-up data.
+        ///
+        /// A pre-user-registration Action did not accept what the user entered. Read
+        /// ``EmbeddedAuthError/customErrorMessage``, let the user fix the input and call
+        /// ``EmbeddedAuth/confirmSignup(password:customFields:)`` again.
+        case validationError
+
+        /// The custom fields of the sign-up are over a limit of the server.
+        ///
+        /// Call ``EmbeddedAuth/confirmSignup(password:customFields:)`` again with fewer or shorter fields.
+        case customFieldsMaxSizeExceeded
+
+        /// The sign-up password appears in a data breach, and the flow stays open.
+        ///
+        /// Ask the user for another one and call ``EmbeddedAuth/confirmSignup(password:customFields:)`` again. Where breached
+        /// password detection ends the flow instead, the error is ``EmbeddedAuthErrorReason/passwordLeaked``.
+        case passwordLeaked
 
         #if PASSKEYS_PLATFORM
         /// The passkey couldn't be verified.

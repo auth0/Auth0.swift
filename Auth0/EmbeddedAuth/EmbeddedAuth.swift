@@ -204,18 +204,27 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     ///
     /// Call this when ``NextAction/confirmSignup(password:passkey:)`` is among the `nextActions` and the user doesn't
     /// create the offered passkey. Pass the password the user entered, or `nil` to create the account without one. The
-    /// password is only placed in the request body: the SDK never stores it. When the next action carries a passkey
-    /// offer, the user can sign up with `confirmSignup(passkey:)` instead, even if the password is required.
+    /// password and the custom fields are only placed in the request body: the SDK never stores them. When the next
+    /// action carries a passkey offer, the user can sign up with `confirmSignup(passkey:customFields:)` instead, even if
+    /// the password is required.
     ///
     /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
     /// If the server cannot accept the request yet, for example because a required password is missing, the request
     /// instead fails with ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and the flow stays
-    /// open.
+    /// open. That includes ``EmbeddedAuthErrorReason/InsufficientAuthorization/validationError`` when an Action rejects the
+    /// data (read ``EmbeddedAuthError/customErrorMessage``), and
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/customFieldsMaxSizeExceeded`` when the custom fields are over a
+    /// limit of the server. An Action that denies the sign-up ends the flow with
+    /// ``EmbeddedAuthErrorReason/accessDenied``.
     ///
     /// Requires an active session.
     ///
-    /// - Parameter password: The password entered by the user, or `nil` for none.
-    func confirmSignup(password: String?) -> Request<Credentials, EmbeddedAuthError>
+    /// - Parameters:
+    ///   - password:     The password entered by the user, or `nil` for none.
+    ///   - customFields: Extra values for the tenant's pre-user-registration Action, which reads them as
+    ///     `event.request.body`. An empty dictionary sends nothing. The SDK doesn't check them: the server enforces the
+    ///     limits.
+    func confirmSignup(password: String?, customFields: [String: String]) -> Request<Credentials, EmbeddedAuthError>
 
     /// Starts setting up an authenticator app as a second factor.
     ///
@@ -316,7 +325,7 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     ///
     /// Call this when ``NextAction/confirmSignup(password:passkey:)`` carries a ``SignupPasskeyOffer`` and the user
     /// created the passkey in the system UI from it. A passkey replaces the password, and also satisfies a required one.
-    /// To sign up with a password, or without a passkey, call ``confirmSignup(password:)``.
+    /// To sign up with a password, or without a passkey, call ``confirmSignup(password:customFields:)``.
     ///
     /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
     /// If the server rejects the registration, the request fails with
@@ -329,10 +338,13 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     ///
     /// Requires an active session.
     ///
-    /// - Parameter passkey: The registration obtained from `ASAuthorizationControllerDelegate`
-    ///   (an `ASAuthorizationPlatformPublicKeyCredentialRegistration`).
+    /// - Parameters:
+    ///   - passkey:      The registration obtained from `ASAuthorizationControllerDelegate`
+    ///     (an `ASAuthorizationPlatformPublicKeyCredentialRegistration`).
+    ///   - customFields: Extra values for the tenant's pre-user-registration Action, as in
+    ///     ``confirmSignup(password:customFields:)``.
     @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
-    func confirmSignup(passkey: any SignupPasskey) -> Request<Credentials, EmbeddedAuthError>
+    func confirmSignup(passkey: any SignupPasskey, customFields: [String: String]) -> Request<Credentials, EmbeddedAuthError>
     #endif
 
 }
@@ -346,6 +358,28 @@ public extension EmbeddedAuth {
                   scope: "openid profile email offline_access",
                   audience: nil)
     }
+
+    /// Confirms the registration without custom fields and completes the flow.
+    ///
+    /// Same as ``confirmSignup(password:customFields:)`` with an empty dictionary.
+    ///
+    /// - Parameter password: The password entered by the user, or `nil` for none.
+    func confirmSignup(password: String?) -> Request<Credentials, EmbeddedAuthError> {
+        confirmSignup(password: password, customFields: [:])
+    }
+
+    #if PASSKEYS_PLATFORM
+    /// Confirms the registration with a passkey, without custom fields, and completes the flow.
+    ///
+    /// Same as ``confirmSignup(passkey:customFields:)`` with an empty dictionary.
+    ///
+    /// - Parameter passkey: The registration obtained from `ASAuthorizationControllerDelegate`
+    ///   (an `ASAuthorizationPlatformPublicKeyCredentialRegistration`).
+    @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+    func confirmSignup(passkey: any SignupPasskey) -> Request<Credentials, EmbeddedAuthError> {
+        confirmSignup(passkey: passkey, customFields: [:])
+    }
+    #endif
 }
 
 // MARK: - EmbeddedCapability
