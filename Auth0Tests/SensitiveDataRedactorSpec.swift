@@ -163,7 +163,8 @@ class SensitiveDataRedactorSpec: QuickSpec {
                     expect(result).to(contain("action"))
                 }
 
-                for key in ["recovery_code", "password", "mfa_token", "oob_code", "binding_code", "code_verifier", "subject_token"] {
+                for key in ["recovery_code", "password", "mfa_token", "oob_code", "binding_code", "code_verifier", "subject_token",
+                            "custom_error_code", "custom_error_message"] {
                     it("should redact \(key)") {
                         let json = "{\"\(key)\": \"secret-value-123\", \"client_id\": \"abc123\"}"
                         let data = json.data(using: .utf8)!
@@ -453,6 +454,47 @@ class SensitiveDataRedactorSpec: QuickSpec {
                     let result = SensitiveDataRedactor.redact(data)
 
                     expect(result).to(contain("visible-user-name"))
+                }
+
+                it("should redact the custom fields of a sign-up and everything inside them") {
+                    let json = """
+                    {
+                        "client_id": "abc123",
+                        "action": "action:signup:confirm:v1",
+                        "custom_fields": { "ulp_name": "custom-field-value", "ulp_plan": "plan-field-value" }
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("custom-field-value"))
+                    expect(result).toNot(contain("plan-field-value"))
+                    expect(result).toNot(contain("ulp_name"))
+                    expect(result).to(contain("<REDACTED>"))
+                    expect(result).to(contain("action:signup:confirm:v1"))
+                    expect(result).to(contain("abc123"))
+                }
+
+                it("should keep the rest of an error that carries the custom error of an Action") {
+                    let json = """
+                    {
+                        "error": "access_denied",
+                        "error_description": "validation_error",
+                        "custom_error_code": "custom-code-value",
+                        "custom_error_message": "custom-message-value"
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("custom-code-value"))
+                    expect(result).toNot(contain("custom-message-value"))
+                    expect(result).to(contain("access_denied"))
+                    expect(result).to(contain("validation_error"))
                 }
 
                 it("should keep the passkey requirement of a sign-up offer") {
