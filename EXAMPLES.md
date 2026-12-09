@@ -52,6 +52,7 @@ Each feature lives in its own file under [`examples/`](examples).
 - [Sign up](examples/embedded-auth.md#sign-up)
 - [Sign up with a password](examples/embedded-auth.md#sign-up-with-a-password)
 - [Sign up with a passkey](examples/embedded-auth.md#sign-up-with-a-passkey)
+- [Auth0 Actions: custom errors and sign-up custom fields](examples/embedded-auth.md#auth0-actions-custom-errors-and-sign-up-custom-fields)
 - [MFA flows](examples/embedded-auth.md#mfa-flows)
 - [MFA enrollment](examples/embedded-auth.md#mfa-enrollment)
 - [Error handling during the flow](examples/embedded-auth.md#error-handling-during-the-flow)

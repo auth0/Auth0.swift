@@ -196,8 +196,8 @@ Each `EmbeddedAuth` function is the answer to one entry of `nextActions`. Call i
 | `confirmRecoveryCode()` | `.confirmRecoveryCode` | Returns `Credentials` | [Recovery code](#mfa-flows) |
 | `verifyPasskey(_:)` | `.verifyPasskey` | Returns `Credentials`, or continues with a second factor | [Passkey](#passkey) |
 | `signup()` | `.signup` | Continues: the registration steps | [Sign up](#sign-up) |
-| `confirmSignup(password:)` | `.confirmSignup` | Returns `Credentials` | [Sign up with a password](#sign-up-with-a-password) |
-| `confirmSignup(passkey:)` | `.confirmSignup` with a `passkey` offer | Returns `Credentials` | [Sign up with a passkey](#sign-up-with-a-passkey) |
+| `confirmSignup(password:)` | `.confirmSignup` | Returns `Credentials`. `confirmSignup(password:customFields:)` also sends custom fields | [Sign up with a password](#sign-up-with-a-password), [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields) |
+| `confirmSignup(passkey:)` | `.confirmSignup` with a `passkey` offer | Returns `Credentials`. `confirmSignup(passkey:customFields:)` also sends custom fields | [Sign up with a passkey](#sign-up-with-a-passkey), [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields) |
 | `enrollTotp()` | `.enrollTotp` | Continues: `.confirmTotp(totp:)` | [MFA enrollment](#mfa-enrollment) |
 | `confirmTotp(_:)` | `.confirmTotp` | Returns `Credentials`, or continues with `.enrollRecoveryCode` | [MFA enrollment](#mfa-enrollment) |
 | `enrollPhone(_:deliveryMethod:)` | `.enrollPhone` | Continues: `.verifyOTP`, confirmed with `verifyOtp(_:type:)` | [MFA enrollment](#mfa-enrollment) |
@@ -692,7 +692,8 @@ client.confirmSignup(password: password).start { result in
         case .network:
             // The session is kept, but the SDK does not keep the password: call confirmSignup(password:) again with it
             break
-        case .insufficientAuthorization(.passwordRequired, _), .insufficientAuthorization(.invalidPassword, _):
+        case .insufficientAuthorization(.passwordRequired, _), .insufficientAuthorization(.invalidPassword, _),
+             .insufficientAuthorization(.passwordLeaked, _):
             // Ask the user for a (new) password, then call confirmSignup(password:) again
             break
         case .insufficientAuthorization(.passwordNotAccepted, _):
@@ -709,7 +710,7 @@ client.confirmSignup(password: password).start { result in
 ```
 </details>
 
-**Handle rejections.** If the server rejects the new user before registration, for example because of a pre-registration validation or an Action that denies the sign-up, the request fails with `.accessDenied` and the flow ends. Start a new flow with `authorize()` and show the user a generic message. `signup()`, `confirmSignup(password: nil)` and `confirmSignup(password:)` need an active session and fail locally with `.noActiveSession` otherwise. If `confirmSignup(password:)` fails with `.network` while exchanging the code, the session is kept and a retry sends the confirmation again. The server decides whether it can still complete. The SDK never keeps the password, so pass it again when you retry.
+**Handle rejections.** If the server rejects the new user before registration, for example because an Action denies the sign-up, the request fails with `.accessDenied` and the flow ends. Start a new flow with `authorize()` and show the user the Action's `customErrorMessage` when there is one, or a generic message. An Action that rejects the data with a validation error keeps the flow open instead, see [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields). `signup()`, `confirmSignup(password: nil)` and `confirmSignup(password:)` need an active session and fail locally with `.noActiveSession` otherwise. If `confirmSignup(password:)` fails with `.network` while exchanging the code, the session is kept and a retry sends the confirmation again. The server decides whether it can still complete. The SDK never keeps the password or the custom fields, so pass them again when you retry.
 
 **An identifier that already has an account.** Signing up with an email or phone number that already has an account does not return an error, so sign-up can't be used to find out which accounts exist. The server answers each step as it would for a new identifier but sends no code, so any code the user enters fails with `.insufficientAuthorization(.invalidIdentifierOrCode, nextActions)`, the same as a mistyped code, until the attempt limit ends the flow with `.tooManyWrongOtpAttempts`. Requesting codes again is limited too and ends the flow with `.accessDenied`. While that identifier is required, the server never offers `.confirmSignup`. If it is optional, the user can leave it out and the account is created without it. Your app can't tell this case apart from a mistyped code, so on the code screen offer a way out, such as "Already have an account? Sign in", which starts a new login flow with `authorize()`.
 
@@ -751,6 +752,9 @@ func finishSignUp(password: SignupPassword?, askForPassword: (_ lastPasswordWasR
             case .insufficientAuthorization(.invalidPassword, _):
                 // The connection's password policy rejected it: show the hints again and ask for another one.
                 entered = await askForPassword(true)
+            case .insufficientAuthorization(.passwordLeaked, _):
+                // The password appears in a data breach, and the flow is still live: ask for another one.
+                entered = await askForPassword(true)
             case .insufficientAuthorization(.passwordNotAccepted, _):
                 // The connection does not collect a password: confirm without one.
                 entered = nil
@@ -781,7 +785,8 @@ client.confirmSignup(password: enteredPassword).start { result in
         _ = credentials
     case .failure(let error):
         switch error.reason {
-        case .insufficientAuthorization(.passwordRequired, _), .insufficientAuthorization(.invalidPassword, _):
+        case .insufficientAuthorization(.passwordRequired, _), .insufficientAuthorization(.invalidPassword, _),
+             .insufficientAuthorization(.passwordLeaked, _):
             // The flow is still live. Ask for a (new) password and call confirmSignup(password:) again.
             break
         case .insufficientAuthorization(.passwordNotAccepted, _):
@@ -799,7 +804,7 @@ client.confirmSignup(password: enteredPassword).start { result in
 ```
 </details>
 
-`.passwordRequired`, `.passwordNotAccepted` and `.invalidPassword` keep the flow live on a rotated session, and `nextActions` offers `.confirmSignup` again. If the final token exchange fails with `.network`, the session is kept and the SDK does not keep the password, so call `confirmSignup(password:)` again with it. `.passwordLeaked` ends the flow: the password appears in a data breach, so start a new flow with `authorize()` and let the user choose a different password. Do not log or store the password.
+`.passwordRequired`, `.passwordNotAccepted`, `.invalidPassword` and the sub-reason `.passwordLeaked` keep the flow live on a rotated session, and `nextActions` offers `.confirmSignup` again. If the final token exchange fails with `.network`, the session is kept and the SDK does not keep the password, so call `confirmSignup(password:)` again with it. A password that appears in a data breach is reported in one of two ways, so handle both. The sub-reason `.insufficientAuthorization(.passwordLeaked, nextActions)` keeps the flow live: ask the user for another password and call `confirmSignup(password:)` again. The top-level `.passwordLeaked` ends the flow: start a new flow with `authorize()` and let the user choose a different password. Do not log or store the password.
 
 ##### Sign up with a passkey
 
@@ -993,11 +998,157 @@ if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) {
 | Success | `confirmSignup(passkey:)` returns `Credentials`. The SDK clears the session after the token exchange succeeds. |
 | The user cancels the system UI | Nothing was sent to Auth0 and the session is still valid. Show the UI again, or call `confirmSignup(password:)` to sign up without a passkey. |
 | `.insufficientAuthorization(.passkeyRegistrationFailed, nextActions)` | The server rejected the registration. The SDK adopts the rotated session. Remove the rejected passkey from the device. Create a new passkey to retry only when `nextActions` has a `.confirmSignup` with a `passkey` offer, which carries the new challenge. Otherwise, or to skip the passkey, call `confirmSignup(password:)` to sign up with a password or, when none is required, without one. |
+| `.insufficientAuthorization(.validationError, nextActions)`, `.insufficientAuthorization(.customFieldsMaxSizeExceeded, nextActions)` | An Action rejected the data, or the custom fields are over a limit of the server. The flow stays open on the rotated session and `nextActions` offers `.confirmSignup` again. The passkey is on the device: remove it. Fix the input, then create a new passkey and call `confirmSignup(passkey:customFields:)` again, or call `confirmSignup(password:customFields:)`. See [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields). |
 | `.invalidInput(message)` | A local check failed, for example the registration has no attestation object or is over the server's limits. Nothing was sent and the session is kept. The message never contains passkey data. The passkey was already created: remove it before you create a new one. |
 | `.network` | The request failed before an answer arrived. The session is kept. The passkey is on the device and the SDK doesn't keep the registration: remove the passkey, then create a new one to retry. If the failure hit the final token exchange, the server decides whether it can still complete, so be ready to start over. |
 | `.accessDenied`, `.invalidRequest`, `.tooManyAttempts`, `.tooManyLogins`, `.ipBlocked`, `.unknown` | The flow has ended. Start over with `authorize()`. A passkey created before it ended stays on the device: remove it. |
 
-`confirmSignup(passkey:)` needs an active session and fails locally with `.noActiveSession` otherwise, like the other steps.
+`confirmSignup(passkey:)` needs an active session and fails locally with `.noActiveSession` otherwise, like the other steps. To send custom fields for the tenant's pre-user-registration Action with the passkey, call `confirmSignup(passkey:customFields:)`, see [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields).
+
+#### Auth0 Actions: custom errors and sign-up custom fields
+
+An Auth0 Action can deny a login or a sign-up, or reject it with a message for the user. The SDK exposes what the Action set on `EmbeddedAuthError`:
+
+- `customErrorMessage`: the message the Action set, or `nil`.
+- `customErrorCode`: the error code the Action set, or `nil`.
+
+Either can be absent. A post-login deny never sends a code, while a post-login validation error and a sign-up deny or validation error can. The server leaves out an empty value. The message holds at most 1000 characters and the code at most 100. Both are text written by the tenant: show the message to the user as plain text, and don't log the message, the code or the custom field values. The SDK redacts them in its own logs, and they are not part of `debugDescription`.
+
+##### After login (post-login Action)
+
+- `api.access.deny` ends the flow with `.accessDenied` and the `error_description` `denied`.
+- `api.validation.error` ends the flow with `.accessDenied` and the `error_description` `validation_error`.
+
+Both are terminal: start a new flow with `authorize()`. The Action's message is on the error of the step that finishes the flow, for example `verifyPassword(_:)` or `verifyOtp(_:type:)`.
+
+```swift
+do {
+    let credentials = try await client.verifyPassword(password).start()
+    _ = credentials
+} catch let error as EmbeddedAuthError {
+    switch error.reason {
+    case .accessDenied:
+        // The flow has ended: show the Action's message and start over with authorize().
+        let message = error.customErrorMessage ?? "Access was denied."
+        _ = message
+    default:
+        // The other cases, as in "Error handling during the flow".
+        break
+    }
+}
+```
+
+<details>
+  <summary>Using callbacks</summary>
+
+```swift
+client.verifyPassword(password).start { result in
+    switch result {
+    case .success(let credentials):
+        _ = credentials
+    case .failure(let error):
+        if case .accessDenied = error.reason {
+            // The flow has ended: show the Action's message and start over with authorize().
+            let message = error.customErrorMessage ?? "Access was denied."
+            _ = message
+        }
+    }
+}
+```
+</details>
+
+##### At sign-up (pre-user-registration Action)
+
+- `api.validation.error` makes `confirmSignup` fail with `.insufficientAuthorization(.validationError, nextActions)`. The flow stays open and `nextActions` offers `.confirmSignup` again: show `customErrorMessage`, let the user fix the input and call `confirmSignup` again.
+- `api.access.deny` ends the flow with `.accessDenied` and the `error_description` `denied`. Show `customErrorMessage` and start a new flow with `authorize()`.
+
+The `error_description` `validation_error` comes with two different errors: it ends the flow after login (`.accessDenied`) and keeps it open at sign-up (`.insufficientAuthorization(.validationError, nextActions)`). Branch on `error.reason`, not on the description alone.
+
+```swift
+do {
+    let credentials = try await client.confirmSignup(password: password, customFields: customFields).start()
+    _ = credentials
+} catch let error as EmbeddedAuthError {
+    switch error.reason {
+    case .insufficientAuthorization(.validationError, _):
+        // The Action rejected the data and the flow is still live: show the message, let the user fix the input
+        // and call confirmSignup again.
+        let message = error.customErrorMessage ?? "The details weren't accepted."
+        _ = message
+    case .accessDenied:
+        // The Action denied the sign-up and the flow has ended: show the message and start over with authorize().
+        let message = error.customErrorMessage ?? "The sign-up was denied."
+        _ = message
+    default:
+        // The other cases, as in "Sign up with a password".
+        break
+    }
+}
+```
+
+<details>
+  <summary>Using callbacks</summary>
+
+```swift
+client.confirmSignup(password: password, customFields: customFields).start { result in
+    switch result {
+    case .success(let credentials):
+        // The account is created and the user is signed in
+        _ = credentials
+    case .failure(let error):
+        switch error.reason {
+        case .insufficientAuthorization(.validationError, _):
+            // Show error.customErrorMessage, let the user fix the input and call confirmSignup again
+            break
+        case .accessDenied:
+            // Show error.customErrorMessage. The flow has ended: start over with authorize()
+            break
+        default:
+            print("Failed with: \(error)")
+        }
+    }
+}
+```
+</details>
+
+##### Custom fields
+
+Both `confirmSignup` steps take `customFields`, a dictionary of strings that the tenant's pre-user-registration Action reads as `event.request.body`. The SDK sends it as `custom_fields` and leaves it out when it is empty. It doesn't check the fields: the server does. `confirmSignup(password:)` and `confirmSignup(passkey:)` send none.
+
+```swift
+let customFields = ["ulp_name": "Jane", "ulp_plan": "pro"]
+
+// With a password, or with nil when the connection doesn't collect one:
+let credentials = try await client.confirmSignup(password: password, customFields: customFields).start()
+
+// With a passkey, on iOS 16.6+, macOS 13.5+ and visionOS 1.0+:
+// let credentials = try await client.confirmSignup(passkey: registration, customFields: customFields).start()
+```
+
+<details>
+  <summary>Using callbacks</summary>
+
+```swift
+client.confirmSignup(password: password, customFields: customFields).start { result in
+    switch result {
+    case .success(let credentials):
+        // The account is created and the user is signed in
+        _ = credentials
+    case .failure(let error):
+        // Branch on error.reason as above
+        print("Failed with: \(error)")
+    }
+}
+```
+</details>
+
+Limits the server enforces:
+
+- At most 100 fields, and 1000 UTF-16 code units per value.
+- A limit on the total size. Going over a size limit fails with `.insufficientAuthorization(.customFieldsMaxSizeExceeded, nextActions)`. The flow stays open, so call `confirmSignup` again with fewer or shorter fields.
+- A key with control, line-separator or bidirectional characters, or a value with the null character, ends the flow with `.invalidRequest` and the `error_description` `invalid_custom_fields`. Start a new flow with `authorize()`.
+
+A password that appears in a data breach also keeps the flow open at sign-up in some cases, see [Sign up with a password](#sign-up-with-a-password). The SDK keeps nothing between calls: like the password, pass the custom fields again with every retry, for example after `.network` or `.validationError`. Don't put credentials in custom fields.
 
 #### MFA flows
 
@@ -1215,7 +1366,8 @@ do {
         // and ask the user to choose a different password.
         break
     case .accessDenied:
-        // Other terminal denial — start over with authorize().
+        // Other terminal denial — start over with authorize(). When an Auth0 Action denied the request, its message
+        // is in error.customErrorMessage.
         break
     case .invalidInput(let message):
         // A local check failed — nothing was sent and the session is kept. Fix the input and try the same step again.
@@ -1255,6 +1407,9 @@ do {
 | `invalid_phone` | `.invalidPhone` | The phone number passed to `enrollPhone(_:deliveryMethod:)` was rejected. | Ask for another number and call `enrollPhone(_:deliveryMethod:)` again. |
 | `too_many_requests` | `.tooManyRequests` | The user or the tenant reached the limit of messages the server sends to enroll a phone. | Ask the user to wait before calling `enrollPhone(_:deliveryMethod:)` again. |
 | `enrollment_expired` | `.enrollmentExpired` | While a push is being enrolled, the QR code expired, or the enrollment was replaced or no longer exists. | Tell the user, and call `enrollPush()` for a new QR code: `nextActions` offers the enroll actions again. |
+| `validation_error` | `.validationError` | A pre-user-registration Action rejected the data sent with `confirmSignup`. | Show `error.customErrorMessage`, let the user fix the input and call `confirmSignup` again. See [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields). |
+| `custom_fields_max_size_exceeded` | `.customFieldsMaxSizeExceeded` | The custom fields sent with `confirmSignup` are over a limit of the server. | Call `confirmSignup` again with fewer or shorter fields. |
+| `password_leaked` | `.passwordLeaked` | The password sent with `confirmSignup(password:)` appears in a data breach. | Ask for another password and call `confirmSignup(password:)` again. The server can also end the flow with the top-level `.passwordLeaked`, see [Sign up with a password](#sign-up-with-a-password). |
 
 ```swift
 guard case .insufficientAuthorization(let subReason, let nextActions) = error.reason else {
@@ -1276,7 +1431,7 @@ case .passkeyRegistrationFailed:
 case .authorizationPending, .slowDown:
     // Only returned while polling verifyOob() — see "Push notification (polling)".
     break
-case .passwordRequired, .passwordNotAccepted, .invalidPassword:
+case .passwordRequired, .passwordNotAccepted, .invalidPassword, .passwordLeaked:
     // Only returned by confirmSignup(password:) — see "Sign up with a password".
     break
 case .invalidPhone, .tooManyRequests:
@@ -1284,6 +1439,9 @@ case .invalidPhone, .tooManyRequests:
     break
 case .enrollmentExpired:
     // Only returned while polling verifyOob() for a push enrollment — see "MFA enrollment".
+    break
+case .validationError, .customFieldsMaxSizeExceeded:
+    // Only returned by confirmSignup — see "Auth0 Actions".
     break
 case .none:
     // A plain continuation — present nextActions.first.
