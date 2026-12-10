@@ -1,8 +1,5 @@
+import Testing
 import Foundation
-import XCTest
-import Quick
-import Nimble
-
 @testable import Auth0
 
 private let ConsentJSON = """
@@ -15,120 +12,115 @@ private func consentJSON(details: String = "{}",
     return "{\"id\":\"cns_1\",\"requested_details\":\(details),\"created_at\":\"\(createdAt)\",\"expires_at\":\"\(expiresAt)\"}"
 }
 
-class ConsentSpec: QuickSpec {
+private func jsonObject(_ json: String) -> [String: Any] {
+    return (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+}
 
-    override class func spec() {
+struct ConsentTests {
 
-        func jsonObject(_ json: String) -> [String: Any] {
-            return (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+    private func decode(_ json: String) throws -> Consent {
+        return try #require(Consent(json: jsonObject(json)))
+    }
+
+    @Test func decodesEveryField() throws {
+        let consent = try decode(ConsentJSON)
+        #expect(consent.id == "cns_a39aZZt4Vh7KRMbxZt8wVE")
+        #expect(consent.createdAt == Date(timeIntervalSince1970: 1776168000))
+        #expect(consent.expiresAt == Date(timeIntervalSince1970: 1776171600))
+        #expect(consent.rawCreatedAt == "2026-04-14T12:00:00.000Z")
+        #expect(consent.requestedDetails.bindingMessage == "confirm payment")
+        #expect(consent.requestedDetails.audience == "https://tenant.auth0.com/userinfo")
+        #expect(consent.requestedDetails.scope == ["openid", "profile"])
+        #expect(consent.requestedDetails.authorizationDetails?.count == 1)
+    }
+
+    @Test func isIdentifiableById() throws {
+        #expect(try decode(ConsentJSON).id == "cns_a39aZZt4Vh7KRMbxZt8wVE")
+    }
+
+    @Test func exposesNestedAuthorizationDetails() throws {
+        let details = try decode(ConsentJSON).requestedDetails.authorizationDetails
+        #expect(details?.first?["type"] as? String == "money_transfer")
+        let amount = details?.first?["instructedAmount"] as? [String: Any]
+        #expect(amount?["amount"] as? String == "123.50")
+        #expect(amount?["currency"] as? String == "EUR")
+    }
+
+    @Test func decodesNumbersBoolsArraysAndNullAsNativeTypes() throws {
+        let json = "{\"authorization_details\":[{\"n\":1,\"f\":1.5,\"t\":true,\"z\":0,\"a\":[1,\"x\",false],\"nil\":null}]}"
+        let item = try decode(consentJSON(details: json)).requestedDetails.authorizationDetails?.first
+        #expect(item?["n"] as? Int == 1)
+        #expect(item?["f"] as? Double == 1.5)
+        #expect(item?["z"] as? Int == 0)
+        #expect(item?["t"] as? Bool == true)
+        let array = item?["a"] as? [Any]
+        #expect(array?.count == 3)
+        #expect(array?[0] as? Int == 1)
+        #expect(array?[1] as? String == "x")
+        #expect(array?[2] as? Bool == false)
+        #expect(item?.keys.contains("nil") == true)
+        #expect(item?["nil"] is NSNull)
+    }
+
+    @Test func decodesDatesWithoutFractionalSecondsAndKeepsTheRawString() throws {
+        let consent = try decode(consentJSON(createdAt: "2026-04-14T12:00:00Z", expiresAt: "2026-04-14T13:00:00Z"))
+        #expect(consent.createdAt == Date(timeIntervalSince1970: 1776168000))
+        #expect(consent.expiresAt == Date(timeIntervalSince1970: 1776171600))
+        #expect(consent.rawCreatedAt == "2026-04-14T12:00:00Z")
+    }
+
+    @Test func returnsNilOnAnInvalidCreatedAt() {
+        #expect(Consent(json: jsonObject(consentJSON(createdAt: "yesterday"))) == nil)
+    }
+
+    @Test func returnsNilOnAnInvalidExpiresAt() {
+        #expect(Consent(json: jsonObject(consentJSON(expiresAt: "tomorrow"))) == nil)
+    }
+
+    @Test func returnsNilWhenIdIsMissing() {
+        let json = "{\"requested_details\":{},\"created_at\":\"2026-04-14T12:00:00Z\",\"expires_at\":\"2026-04-14T13:00:00Z\"}"
+        #expect(Consent(json: jsonObject(json)) == nil)
+    }
+
+    @Test func returnsNilWhenRequestedDetailsIsMissing() {
+        let json = "{\"id\":\"cns_1\",\"created_at\":\"2026-04-14T12:00:00Z\",\"expires_at\":\"2026-04-14T13:00:00Z\"}"
+        #expect(Consent(json: jsonObject(json)) == nil)
+    }
+
+    @Test func decodesWhenAuthorizationDetailsIsAStringReference() throws {
+        let consent = try decode(consentJSON(details: "{\"binding_message\":\"hi\",\"authorization_details\":\"ref_123\"}"))
+        #expect(consent.requestedDetails.authorizationDetails == nil)
+        #expect(consent.requestedDetails.bindingMessage == "hi")
+    }
+
+    // MARK: - ConsentRequestedDetails
+
+    @Suite("ConsentRequestedDetails")
+    struct RequestedDetailsTests {
+
+        private func details(_ json: String) throws -> ConsentRequestedDetails {
+            return try #require(ConsentRequestedDetails(json: jsonObject(json)))
         }
 
-        func decode(_ json: String) throws -> Consent {
-            return try XCTUnwrap(Consent(json: jsonObject(json)))
+        @Test func decodesAnEmptyObjectAsAllNil() throws {
+            let value = try details("{}")
+            #expect(value.bindingMessage == nil)
+            #expect(value.audience == nil)
+            #expect(value.scope == nil)
+            #expect(value.authorizationDetails == nil)
         }
 
-        describe("Consent") {
-
-            it("should decode every field") {
-                let consent = try decode(ConsentJSON)
-                expect(consent.id) == "cns_a39aZZt4Vh7KRMbxZt8wVE"
-                expect(consent.createdAt) == Date(timeIntervalSince1970: 1776168000)
-                expect(consent.expiresAt) == Date(timeIntervalSince1970: 1776171600)
-                expect(consent.rawCreatedAt) == "2026-04-14T12:00:00.000Z"
-                expect(consent.requestedDetails.bindingMessage) == "confirm payment"
-                expect(consent.requestedDetails.audience) == "https://tenant.auth0.com/userinfo"
-                expect(consent.requestedDetails.scope) == ["openid", "profile"]
-                expect(consent.requestedDetails.authorizationDetails?.count) == 1
-            }
-
-            it("should be identifiable by id") {
-                expect(try decode(ConsentJSON).id) == "cns_a39aZZt4Vh7KRMbxZt8wVE"
-            }
-
-            it("should expose nested authorization details") {
-                let details = try decode(ConsentJSON).requestedDetails.authorizationDetails
-                expect(details?.first?["type"] as? String) == "money_transfer"
-                let amount = details?.first?["instructedAmount"] as? [String: Any]
-                expect(amount?["amount"] as? String) == "123.50"
-                expect(amount?["currency"] as? String) == "EUR"
-            }
-
-            it("should decode numbers, bools, arrays and null as native types") {
-                let json = "{\"authorization_details\":[{\"n\":1,\"f\":1.5,\"t\":true,\"z\":0,\"a\":[1,\"x\",false],\"nil\":null}]}"
-                let item = try decode(consentJSON(details: json)).requestedDetails.authorizationDetails?.first
-                expect(item?["n"] as? Int) == 1
-                expect(item?["f"] as? Double) == 1.5
-                expect(item?["z"] as? Int) == 0
-                expect(item?["t"] as? Bool) == true
-                let array = item?["a"] as? [Any]
-                expect(array?.count) == 3
-                expect(array?[0] as? Int) == 1
-                expect(array?[1] as? String) == "x"
-                expect(array?[2] as? Bool) == false
-                expect(item?.keys.contains("nil")) == true
-                expect(item?["nil"] is NSNull) == true
-            }
-
-            it("should decode dates without fractional seconds and keep the raw string") {
-                let consent = try decode(consentJSON(createdAt: "2026-04-14T12:00:00Z", expiresAt: "2026-04-14T13:00:00Z"))
-                expect(consent.createdAt) == Date(timeIntervalSince1970: 1776168000)
-                expect(consent.expiresAt) == Date(timeIntervalSince1970: 1776171600)
-                expect(consent.rawCreatedAt) == "2026-04-14T12:00:00Z"
-            }
-
-            it("should return nil on an invalid created_at") {
-                expect(Consent(json: jsonObject(consentJSON(createdAt: "yesterday")))).to(beNil())
-            }
-
-            it("should return nil on an invalid expires_at") {
-                expect(Consent(json: jsonObject(consentJSON(expiresAt: "tomorrow")))).to(beNil())
-            }
-
-            it("should return nil when id is missing") {
-                let json = "{\"requested_details\":{},\"created_at\":\"2026-04-14T12:00:00Z\",\"expires_at\":\"2026-04-14T13:00:00Z\"}"
-                expect(Consent(json: jsonObject(json))).to(beNil())
-            }
-
-            it("should return nil when requested_details is missing") {
-                let json = "{\"id\":\"cns_1\",\"created_at\":\"2026-04-14T12:00:00Z\",\"expires_at\":\"2026-04-14T13:00:00Z\"}"
-                expect(Consent(json: jsonObject(json))).to(beNil())
-            }
-
-            it("should decode when authorization_details is a string reference") {
-                let consent = try decode(consentJSON(details: "{\"binding_message\":\"hi\",\"authorization_details\":\"ref_123\"}"))
-                expect(consent.requestedDetails.authorizationDetails).to(beNil())
-                expect(consent.requestedDetails.bindingMessage) == "hi"
-            }
-
+        @Test func decodesASubsetOfFields() throws {
+            let value = try details("{\"scope\":[\"openid\"]}")
+            #expect(value.scope == ["openid"])
+            #expect(value.bindingMessage == nil)
+            #expect(value.audience == nil)
+            #expect(value.authorizationDetails == nil)
         }
 
-        describe("ConsentRequestedDetails") {
-
-            func details(_ json: String) throws -> ConsentRequestedDetails {
-                return try XCTUnwrap(ConsentRequestedDetails(json: jsonObject(json)))
-            }
-
-            it("should decode an empty object as all nil") {
-                let value = try details("{}")
-                expect(value.bindingMessage).to(beNil())
-                expect(value.audience).to(beNil())
-                expect(value.scope).to(beNil())
-                expect(value.authorizationDetails).to(beNil())
-            }
-
-            it("should decode a subset of fields") {
-                let value = try details("{\"scope\":[\"openid\"]}")
-                expect(value.scope) == ["openid"]
-                expect(value.bindingMessage).to(beNil())
-                expect(value.audience).to(beNil())
-                expect(value.authorizationDetails).to(beNil())
-            }
-
-            it("should decode authorization_details as nil when not an array of objects") {
-                expect(try details("{\"authorization_details\":[1,2]}").authorizationDetails).to(beNil())
-                expect(try details("{\"authorization_details\":\"ref_123\"}").authorizationDetails).to(beNil())
-            }
-
+        @Test func decodesAuthorizationDetailsAsNilWhenNotAnArrayOfObjects() throws {
+            #expect(try details("{\"authorization_details\":[1,2]}").authorizationDetails == nil)
+            #expect(try details("{\"authorization_details\":\"ref_123\"}").authorizationDetails == nil)
         }
 
     }
