@@ -59,6 +59,8 @@ final class ContentViewModel: ObservableObject {
     private var isSigningUp = false
     /// Whether the user started to set up a second factor, so the step that finishes it is shown before other choices.
     private var isEnrolling = false
+    /// Counts the times the flow was cleared, so the answer to a request that was sent before can tell it is stale.
+    private var flowGeneration = 0
     /// Whether the user started the flow with the passkey button, so a passkey offer is shown before the identify steps.
     private var prefersPasskey = false
     /// Whether the user started the sign-up with the passkey button, so the confirmation screen says when the server
@@ -511,8 +513,11 @@ final class ContentViewModel: ObservableObject {
     var enrollmentChoices: [NextAction] {
         availableActions.filter { action in
             switch action {
-            case .enrollTotp, .enrollPhone, .enrollPush:
+            case .enrollTotp, .enrollPush:
                 return true
+            case .enrollPhone(let deliveryMethods):
+                // Only a delivery method the server offered can be sent, so a phone without one isn't offered.
+                return !deliveryMethods.isEmpty
             default:
                 return false
             }
@@ -575,9 +580,10 @@ final class ContentViewModel: ObservableObject {
         isLoading = false
     }
 
-    /// The delivery methods of the phone enrollment the latest continuation offers, if it offers one.
+    /// The delivery methods of the phone enrollment the latest continuation offers, if it offers one with a delivery
+    /// method to send the code with.
     private var offeredPhoneEnrollment: [PhoneDeliveryMethod]? {
-        for case .enrollPhone(let deliveryMethods) in availableActions {
+        for case .enrollPhone(let deliveryMethods) in availableActions where !deliveryMethods.isEmpty {
             return deliveryMethods
         }
         return nil
@@ -610,32 +616,39 @@ final class ContentViewModel: ObservableObject {
     /// Asks the server to set up push notifications. The answer carries the enrollment URI to show as a QR code for
     /// the push app. The app is approved when `verifyOob()` returns, so polling starts as for a push challenge.
     func startPushEnrollment() async {
-        // The store links of the push app are only in the list entry, not in the answer.
+        // The store links and the name of the push app are only in the list entry, not in the answer.
         var appleAppLink: String?
         var googleAppLink: String?
-        for case .enrollPush(let apple, let google) in availableActions {
+        var appName: String?
+        for case .enrollPush(let apple, let google, let name) in availableActions {
             appleAppLink = apple
             googleAppLink = google
+            appName = name
         }
+        let generation = flowGeneration
         isEnrolling = true
         isLoading = true
         attemptError = nil
+        defer { isLoading = false }
         do {
             _ = try await embeddedAuthClient.enrollPush().start()
         } catch let error as EmbeddedAuthError {
+            // Cancelling doesn't cancel the request, so an answer to a flow that was cleared since is dropped here.
+            guard generation == flowGeneration else { return }
             if case .insufficientAuthorization(_, let nextActions) = error.reason,
                let enrollment = pushEnrollment(in: nextActions) {
                 availableActions = nextActions
                 currentAction = nil
-                embeddedAuthUIState = .enrollingPush(uri: enrollment.uri, appleAppLink: appleAppLink, googleAppLink: googleAppLink)
+                embeddedAuthUIState = .enrollingPush(uri: enrollment.uri, appleAppLink: appleAppLink,
+                                                     googleAppLink: googleAppLink, appName: appName)
                 startPolling(initialIntervalMs: enrollment.pollInMs)
             } else {
                 handle(embeddedAuthError: error)
             }
         } catch {
+            guard generation == flowGeneration else { return }
             embeddedAuthUIState = .failed(error.localizedDescription)
         }
-        isLoading = false
     }
 
     /// The enrollment URI and the poll interval of the `verifyOob` entry that answers a push enrollment.
@@ -864,6 +877,7 @@ final class ContentViewModel: ObservableObject {
 
 private extension ContentViewModel {
     func clearFlowState() {
+        flowGeneration += 1
         availableActions = []
         currentAction = nil
         attemptError = nil
@@ -968,6 +982,8 @@ private extension ContentViewModel {
         switch error.reason {
         case .challengeExpired:
             detail = "The challenge expired. Start again."
+        case .tooManyResendAttempts:
+            detail = "Too many codes were sent to this address or number. Wait a while, then start again."
         case .authorizationRejected:
             detail = "The request was rejected. Start again."
         case .noEligibleFactors:
@@ -1025,6 +1041,8 @@ private extension ContentViewModel {
             attemptError = "That phone number was rejected. Enter another one in international format, for example +14155550123."
         case .tooManyRequests:
             attemptError = "Too many messages were sent. Wait a while before trying again."
+        case .enrollmentExpired:
+            attemptError = "The QR code expired. Choose the push notifications again to get a new one."
         #if PASSKEYS_PLATFORM
         case .invalidPasskey:
             attemptError = "That passkey couldn't be verified. Please try again."
@@ -1134,12 +1152,16 @@ private extension ContentViewModel {
             // The demo builds the system request from `options`. `requestJson` is for apps with their own WebAuthn code.
             embeddedAuthUIState = .verifyPasskey(options)
         #endif
+        case .enrollPhone(let deliveryMethods) where deliveryMethods.isEmpty:
+            // Only a delivery method the server offered can be sent, so there is nothing to show for this phone.
+            currentAction = nil
+            return false
         case .enrollTotp, .enrollPhone, .enrollPush:
             // The list of factors to set up. Each button starts one, see `startEnrollment(of:)`.
             embeddedAuthUIState = .enrollSecondFactor
-        case .confirmTotp(let uri, let secret):
+        case .confirmTotp(let totp):
             otp = ""
-            embeddedAuthUIState = .confirmTotp(uri: uri, secret: secret)
+            embeddedAuthUIState = .confirmTotp(totp: totp)
         case .enrollRecoveryCode:
             embeddedAuthUIState = .enrollRecoveryCode
         case .signup, .unknown:
@@ -1179,8 +1201,8 @@ enum EmbeddedAuthUIState {
     /// The list of second factors the user can set up.
     case enrollSecondFactor
     case enrollPhone(deliveryMethods: [PhoneDeliveryMethod])
-    case confirmTotp(uri: String, secret: String?)
-    case enrollingPush(uri: String, appleAppLink: String?, googleAppLink: String?)
+    case confirmTotp(totp: TotpUri)
+    case enrollingPush(uri: String, appleAppLink: String?, googleAppLink: String?, appName: String?)
     case enrollRecoveryCode
     case confirmSignup(password: SignupPassword?)
     #if PASSKEYS_PLATFORM

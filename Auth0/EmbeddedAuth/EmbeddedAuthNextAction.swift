@@ -1,5 +1,3 @@
-// swiftlint:disable file_length
-
 import Foundation
 
 // MARK: - NextAction
@@ -107,16 +105,15 @@ public enum NextAction: Sendable, Equatable {
     /// Server offers to set up an authenticator app as a second factor: call ``EmbeddedAuth/enrollTotp()``.
     ///
     /// Offered when the user has to enroll a second factor before the sign-in can finish. The server answers with
-    /// ``confirmTotp(uri:secret:)``.
+    /// ``confirmTotp(totp:)``.
     case enrollTotp
 
     /// Server expects the code of the authenticator app via ``EmbeddedAuth/confirmTotp(_:)`` to finish enrolling it.
     ///
-    /// - Parameters:
-    ///   - uri:    The `otpauth` URI to show as a QR code for the authenticator app. It is a secret: don't log it.
-    ///   - secret: The shared secret read from `uri`, for manual entry, or `nil` when `uri` has none. It is a secret:
-    ///     don't log it.
-    case confirmTotp(uri: String, secret: String?)
+    /// - Parameter totp: The enrollment URI of the authenticator app, with the values the SDK reads from it. Show
+    ///   ``TotpUri/uri`` as a QR code, or ``TotpUri/secret`` for manual entry, and label the setup screen with
+    ///   ``TotpUri/issuer`` and ``TotpUri/accountName``. It holds a secret and the user's account name: don't log it.
+    case confirmTotp(totp: TotpUri)
 
     /// Server offers to set up a phone as a second factor: call ``EmbeddedAuth/enrollPhone(_:deliveryMethod:)``.
     ///
@@ -133,7 +130,9 @@ public enum NextAction: Sendable, Equatable {
     /// - Parameters:
     ///   - appleAppLink:  App Store link to the push notification app, or `nil` when the server sends none.
     ///   - googleAppLink: Google Play link to the push notification app, or `nil` when the server sends none.
-    case enrollPush(appleAppLink: String?, googleAppLink: String?)
+    ///   - appName:       Display name of the push notification app, such as `"Auth0 Guardian"` or the custom app the
+    ///     tenant configured, or `nil` when the server sends none.
+    case enrollPush(appleAppLink: String?, googleAppLink: String?, appName: String?)
 
     /// Server asks the user to get a recovery code: call ``EmbeddedAuth/enrollRecoveryCode()``.
     ///
@@ -164,81 +163,6 @@ public enum NextAction: Sendable, Equatable {
 
     /// An action string the SDK does not recognise — preserved for forward compatibility.
     case unknown(rawAction: String)
-
-}
-
-// MARK: - Printing
-
-/// A next action prints without the secrets it carries, so a stray `print` or log line doesn't leak them: the `uri`
-/// and `secret` of an authenticator app enrollment, the `uri` of a push enrollment, a new recovery code, the passkey
-/// offer of a sign-up and the `requestJson` of a passkey sign-in. Reading the values from the cases is not affected.
-/// `dump(_:)` and the debugger's variable view still show the stored values.
-extension NextAction: CustomStringConvertible, CustomDebugStringConvertible {
-
-    /// A description of this next action that leaves out the secrets it carries.
-    public var description: String {
-        switch self {
-        case .identifyEmail:
-            return "identifyEmail"
-        case .identifyPhone:
-            return "identifyPhone"
-        case .identifyUsername:
-            return "identifyUsername"
-        case .challengeEmail(let index, let identifier):
-            return "challengeEmail(index: \(shown(index)), identifier: \(shown(identifier)))"
-        case .challengePhone(let index, let identifier, let deliveryMethods):
-            return "challengePhone(index: \(shown(index)), identifier: \(shown(identifier)), deliveryMethods: \(shown(deliveryMethods)))"
-        case .challengePush(let index, let name):
-            return "challengePush(index: \(shown(index)), name: \(shown(name)))"
-        case .verifyOTP(let channel, let identifier):
-            return "verifyOTP(channel: \(shown(channel)), identifier: \(shown(identifier)))"
-        case .verifyOob(let pollInMs, let uri):
-            return "verifyOob(pollInMs: \(shown(pollInMs)), uri: \(hidden(uri)))"
-        case .verifyPassword:
-            return "verifyPassword"
-        case .verifyRecoveryCode:
-            return "verifyRecoveryCode"
-        case .confirmRecoveryCode(let newCode):
-            return "confirmRecoveryCode(newCode: \(hidden(newCode)))"
-        case .signup(let identifiers, let passwordRequirement, let passkeyRequirement):
-            return "signup(identifiers: \(shown(identifiers)), passwordRequirement: \(shown(passwordRequirement)), "
-                + "passkeyRequirement: \(shown(passkeyRequirement)))"
-        case .confirmSignup(let password, let passkey):
-            return "confirmSignup(password: \(shown(password)), passkey: \(hidden(passkey)))"
-        case .enrollTotp:
-            return "enrollTotp"
-        case .confirmTotp(let uri, let secret):
-            return "confirmTotp(uri: \(hidden(uri)), secret: \(hidden(secret)))"
-        case .enrollPhone(let deliveryMethods):
-            return "enrollPhone(deliveryMethods: \(shown(deliveryMethods)))"
-        case .enrollPush(let appleAppLink, let googleAppLink):
-            return "enrollPush(appleAppLink: \(shown(appleAppLink)), googleAppLink: \(shown(googleAppLink)))"
-        case .enrollRecoveryCode:
-            return "enrollRecoveryCode"
-        #if PASSKEYS_PLATFORM
-        case .verifyPasskey(let options, let requestJson):
-            return "verifyPasskey(options: \(shown(options)), requestJson: \(hidden(requestJson)))"
-        #endif
-        case .unknown(let rawAction):
-            return "unknown(rawAction: \(shown(rawAction)))"
-        }
-    }
-
-    /// The ``description`` with the type name in front, as Swift prints an enum case for debugging. It leaves out the
-    /// secrets this next action carries.
-    public var debugDescription: String {
-        "\(String(reflecting: NextAction.self)).\(description)"
-    }
-
-    /// A value as Swift's own description of a case would print it.
-    private func shown<Value>(_ value: Value) -> String {
-        String(reflecting: value)
-    }
-
-    /// A secret: `nil` when there is none, so the text still says whether the value is there.
-    private func hidden(_ value: Any?) -> String {
-        value == nil ? "nil" : "<REDACTED>"
-    }
 
 }
 

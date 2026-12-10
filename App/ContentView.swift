@@ -325,13 +325,18 @@ struct ContentView: View {
                         .disabled(viewModel.isLoading)
                     }
 
-                case .confirmTotp(let uri, let secret):
+                case .confirmTotp(let totp):
                     Text("Scan this QR code with your authenticator app, then enter the code it shows.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
-                    QRCodeView(text: uri)
+                    // The SDK reads the issuer and the account name from the URI, so the screen can say what is set up.
+                    if let label = totpLabel(for: totp) {
+                        Text(verbatim: label)
+                            .font(.headline)
+                    }
+                    QRCodeView(text: totp.uri)
                         .frame(maxWidth: .infinity)
-                    if let secret {
+                    if let secret = totp.secret {
                         Text("Can't scan it? Enter this key in the app instead:")
                             .font(.caption)
                             .foregroundColor(.secondary)
@@ -381,8 +386,8 @@ struct ContentView: View {
                             .font(.caption)
                             .foregroundColor(.red)
                     }
-                    // The server may omit the supported methods; fall back to SMS.
-                    ForEach(deliveryMethods.isEmpty ? [.text] : deliveryMethods, id: \.self) { method in
+                    // Only a delivery method the server offered is sent. A phone that offers none isn't shown at all.
+                    ForEach(deliveryMethods, id: \.self) { method in
                         Button {
                             Task { await viewModel.enrollPhone(viewModel.enrollmentPhone, deliveryMethod: method) }
                         } label: {
@@ -393,8 +398,9 @@ struct ContentView: View {
                     }
                     chooseAnotherFactorButton
 
-                case .enrollingPush(let uri, let appleAppLink, let googleAppLink):
-                    Text("Install the push notification app on your phone, then scan this QR code with it.")
+                case .enrollingPush(let uri, let appleAppLink, let googleAppLink, let appName):
+                    // The server sends the name of the app, such as the tenant's own, so the screen can name the one to install.
+                    Text(verbatim: "Install \(appName ?? "the push notification app") on your phone, then scan this QR code with it.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     QRCodeView(text: uri)
@@ -610,6 +616,13 @@ struct ContentView: View {
         default:
             return "Another factor"
         }
+    }
+
+    /// What the authenticator app is being set up for, for example "Auth0 · alice@example.com". `nil` when the URI has
+    /// neither the issuer nor the account name.
+    private func totpLabel(for totp: TotpUri) -> String? {
+        let parts = [totp.issuer, totp.accountName].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// A link to the push app in a store, when the server sent one. tvOS can't open links, so it shows the address.

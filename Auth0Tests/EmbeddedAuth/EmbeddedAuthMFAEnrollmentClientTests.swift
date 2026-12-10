@@ -45,6 +45,12 @@ private let enrollDomain = "test.auth0.com"
 // MARK: - Helpers
 
 private func makeEnrollClient() -> EmbeddedAuth {
+    // The handler is shared, so one that an earlier test left behind must not answer for this one: until a test sets its
+    // own, any request is a failure.
+    EmbeddedAuthEnrollMockProtocol.requestHandler = { request in
+        Issue.record("Unexpected request: \(request.httpMethod ?? "") \(request.url?.path ?? "")")
+        throw URLError(.cannotConnectToHost)
+    }
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [EmbeddedAuthEnrollMockProtocol.self]
     return Auth0.embeddedAuth(clientId: "TEST_CLIENT_ID", domain: enrollDomain, session: URLSession(configuration: config))
@@ -81,6 +87,101 @@ private func startFlow(_ client: EmbeddedAuth, next: [[String: Any]] = [["action
     _ = try? await client.authorize(connection: "test-connection").start()
 }
 
+/// Runs a step that has to fail with an `EmbeddedAuthError` and returns that error. It records an issue, and returns `nil`,
+/// when the step succeeds or fails with another kind of error.
+private func expectFailure<Value>(sourceLocation: SourceLocation = #_sourceLocation,
+                                  _ step: () async throws -> Value) async -> EmbeddedAuthError? {
+    do {
+        _ = try await step()
+        Issue.record("Expected failure", sourceLocation: sourceLocation)
+    } catch let error as EmbeddedAuthError {
+        return error
+    } catch {
+        Issue.record("Wrong error type: \(error)", sourceLocation: sourceLocation)
+    }
+    return nil
+}
+
+/// Runs a step that has to answer that the flow goes on with `reason`, and returns the next actions of the answer. It
+/// records an issue, and returns none, when the step ends in anything else.
+private func expectContinuation<Value>(_ reason: EmbeddedAuthErrorReason.InsufficientAuthorization,
+                                       sourceLocation: SourceLocation = #_sourceLocation,
+                                       _ step: () async throws -> Value) async -> [NextAction] {
+    guard let error = await expectFailure(sourceLocation: sourceLocation, step) else { return [] }
+    guard case .insufficientAuthorization(let actual, let next) = error.reason, actual == reason else {
+        Issue.record("Unexpected reason: \(error.reason)", sourceLocation: sourceLocation)
+        return []
+    }
+    return next
+}
+
+/// Answers the request of `confirm`, the step that confirms a factor, with the recovery code step and the session
+/// `sess_003`, and checks that the next request carries that session.
+private func expectRecoveryCodeStep(on sut: EmbeddedAuth,
+                                    sourceLocation: SourceLocation = #_sourceLocation,
+                                    after confirm: () async throws -> Credentials) async {
+    EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
+        (enrollResponse(status: 403), enrollContinuation(session: "sess_003", next: [["action": "action:enroll:recovery-code:v1"]]))
+    }
+    let next = await expectContinuation(.none, sourceLocation: sourceLocation, confirm)
+    #expect(next == [.enrollRecoveryCode], sourceLocation: sourceLocation)
+
+    var body: [String: Any]?
+    EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
+        body = requestBody(req)
+        return (enrollResponse(status: 403), enrollContinuation(session: "sess_004", next: [["action": "action:confirm:recovery-code:v1", "new_code": "ABCD-1234"]]))
+    }
+    _ = try? await sut.enrollRecoveryCode().start()
+    #expect(body?["auth_session"] as? String == "sess_003", sourceLocation: sourceLocation)
+}
+
+/// A request of the enrollment steps, for the tests that every one of them has to pass.
+enum MFAEnrollmentStep: Sendable, CustomTestStringConvertible {
+    case enrollTotp
+    case confirmTotp
+    /// The delivery method, and the string the request has to carry for it.
+    case enrollPhone(PhoneDeliveryMethod, wire: String)
+    case enrollPush
+    case enrollRecoveryCode
+
+    static let all: [MFAEnrollmentStep] = [
+        .enrollTotp, .confirmTotp, .enrollPhone(.text, wire: "text"), .enrollPhone(.voice, wire: "voice"), .enrollPush, .enrollRecoveryCode
+    ]
+
+    var testDescription: String {
+        switch self {
+        case .enrollTotp: return "enrollTotp()"
+        case .confirmTotp: return "confirmTotp(_:)"
+        case .enrollPhone(let method, _): return "enrollPhone(_:deliveryMethod: .\(method))"
+        case .enrollPush: return "enrollPush()"
+        case .enrollRecoveryCode: return "enrollRecoveryCode()"
+        }
+    }
+
+    /// Sends the request of this step.
+    func start(on client: EmbeddedAuth) async throws {
+        switch self {
+        case .enrollTotp: _ = try await client.enrollTotp().start()
+        case .confirmTotp: _ = try await client.confirmTotp("123456").start()
+        case .enrollPhone(let method, _): _ = try await client.enrollPhone("+14155550123", deliveryMethod: method).start()
+        case .enrollPush: _ = try await client.enrollPush().start()
+        case .enrollRecoveryCode: _ = try await client.enrollRecoveryCode().start()
+        }
+    }
+
+    /// What the request of this step carries besides the session and the client id.
+    var expectedBody: [String: String] {
+        switch self {
+        case .enrollTotp: return ["action": "action:enroll:totp:v1"]
+        case .confirmTotp: return ["action": "action:confirm:totp:v1", "otp": "123456"]
+        case .enrollPhone(_, let wire):
+            return ["action": "action:enroll:phone:v1", "phone": "+14155550123", "delivery_method": wire]
+        case .enrollPush: return ["action": "action:enroll:push:v1"]
+        case .enrollRecoveryCode: return ["action": "action:enroll:recovery-code:v1"]
+        }
+    }
+}
+
 /// The actions the SDK reads from `next` of an `insufficient_authorization` answer.
 private func parsedActions(_ next: [[String: Any]]) -> [NextAction] {
     let error = EmbeddedAuthError(info: ["error": "insufficient_authorization", "auth_session": "s", "next": next], statusCode: 403)
@@ -88,17 +189,70 @@ private func parsedActions(_ next: [[String: Any]]) -> [NextAction] {
     return actions
 }
 
-/// The `.confirmTotp` entry the SDK reads from a menu entry with this `uri`. Tests of the secret compare its parts and
-/// not the whole action, because a next action prints without its secrets: two different ones would look the same in a
-/// failure message.
-private func confirmTotpEntry(forUri uri: String) -> (uri: String, secret: String?)? {
-    for case .confirmTotp(let readUri, let secret) in parsedActions([["action": "action:confirm:totp:v1", "uri": uri]]) {
-        return (readUri, secret)
+/// The `TotpUri` of the `.confirmTotp` entry the SDK reads from a menu entry with this `uri`. Tests of the values it reads
+/// compare its parts and not the whole action, because a next action prints without its secrets: two different ones
+/// would look the same in a failure message.
+private func confirmTotpEntry(forUri uri: String) -> TotpUri? {
+    for case .confirmTotp(let totp) in parsedActions([["action": "action:confirm:totp:v1", "uri": uri]]) {
+        return totp
     }
     return nil
 }
 
 private let totpUri = "otpauth://totp/Auth0:alice@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Auth0&algorithm=SHA1&digits=6&period=30"
+
+/// What the SDK reads from `totpUri`.
+private let expectedTotp = TotpUri(uri: totpUri, secret: "JBSWY3DPEHPK3PXP", issuer: "Auth0", accountName: "alice@example.com")
+
+/// The issuer and the account name the SDK reads from the label and the `issuer` item of an `otpauth` URI: the URI
+/// after `otpauth://totp/`, then the issuer, then the account name. The cases keep the secret out of the way, so that a
+/// failure points at the label.
+private let totpLabelCases: [(String, String?, String?)] = [
+    // The shapes the server sends: a literal colon between the parts, each part percent-encoded.
+    ("Auth0:alice@example.com?secret=S&issuer=Auth0", "Auth0", "alice@example.com"),
+    ("The%20fabrikam%20app:foo%40bar.baz?secret=S&issuer=The%20fabrikam%20app&algorithm=SHA1&digits=6&period=30",
+     "The fabrikam app", "foo@bar.baz"),
+    // The issuer is the `issuer` item, or else the part of the label before the first colon.
+    ("Auth0:alice?secret=S", "Auth0", "alice"),
+    ("Label:alice?secret=S&issuer=Item", "Item", "alice"),
+    ("Auth0:alice?secret=S&issuer=", "Auth0", "alice"),
+    ("Auth0:alice?secret=S&issuer", "Auth0", "alice"),
+    ("Auth0:alice?secret=S&issuer=%20", "Auth0", "alice"),
+    ("Auth0:alice?secret=S&issuer=First&issuer=Second", "First", "alice"),
+    ("Auth0:alice?secret=S&issuer=%zz", "Auth0", "alice"),
+    ("Auth0:alice?secret=S&%69ssuer=Other", "Other", "alice"),
+    // A name that isn't valid percent-encoding is nothing, as a value like that is: that item isn't the `issuer` one.
+    ("Auth0:alice?secret=S&issuer%zz=Other", "Auth0", "alice"),
+    // The account name is the part of the label after the first colon, or the whole label when it has none.
+    ("alice@example.com?secret=S&issuer=Auth0", "Auth0", "alice@example.com"),
+    ("alice@example.com?secret=S", nil, "alice@example.com"),
+    ("Acme:team:alice?secret=S", "Acme", "team:alice"),
+    // Only a literal colon splits the label: the server percent-encodes a colon that is part of a name.
+    ("Acme%3Ateam:alice?secret=S", "Acme:team", "alice"),
+    ("Auth0%3Aalice?secret=S", nil, "Auth0:alice"),
+    // Whatever the label doesn't carry is nil.
+    ("Auth0:?secret=S", "Auth0", nil),
+    (":alice?secret=S", nil, "alice"),
+    ("%20:%20?secret=S", nil, nil),
+    ("?secret=S&issuer=Auth0", "Auth0", nil),
+    // Percent-encoding is removed and the whitespace around a part is trimmed. A plus is a plus in a label and a space
+    // in the `issuer` item.
+    ("Caf%C3%A9:Zo%C3%AB?secret=S", "Café", "Zoë"),
+    ("Auth0:%20alice%20?secret=S", "Auth0", "alice"),
+    ("Acme+Inc:alice+tag@example.com?secret=S", "Acme+Inc", "alice+tag@example.com"),
+    ("alice?secret=S&issuer=Acme+Inc", "Acme Inc", "alice"),
+    ("alice?secret=S&issuer=Acme%2BInc", "Acme+Inc", "alice"),
+    // Raw characters a strict URI parser rejects are read as they are.
+    ("My Company:alice@example.com?secret=S&issuer=My Company", "My Company", "alice@example.com"),
+    ("Café \"Ünï\":Zoë?secret=S", "Café \"Ünï\"", "Zoë"),
+    // A part that isn't valid percent-encoding is nil on its own: the other values are still read.
+    ("Auth0:%zz?secret=S", "Auth0", nil),
+    ("Bad%zz:alice?secret=S", nil, "alice"),
+    ("Auth0:alice%FF?secret=S", "Auth0", nil),
+    // Everything from the first "#" is the fragment.
+    ("Auth0:alice#fragment?issuer=Other", "Auth0", "alice"),
+    ("Auth0:alice?secret=S#fragment", "Auth0", "alice")
+]
 
 // MARK: - Suite
 
@@ -145,6 +299,49 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         #expect(entry.secret == "JBSWY3DPEHPK3PXP")
     }
 
+    @Test func parsesConfirmTotpWithTheIssuerAndTheAccountNameReadFromTheUri() throws {
+        let entry = try #require(confirmTotpEntry(forUri: totpUri))
+        #expect(entry.issuer == "Auth0")
+        #expect(entry.accountName == "alice@example.com")
+        #expect(entry == expectedTotp)
+    }
+
+    @Test(arguments: totpLabelCases)
+    func confirmTotpReadsTheIssuerAndTheAccountNameFromTheLabel(labelAndQuery: String, issuer: String?, accountName: String?) throws {
+        let entry = try #require(confirmTotpEntry(forUri: "otpauth://totp/" + labelAndQuery))
+        #expect(entry.issuer == issuer)
+        #expect(entry.accountName == accountName)
+    }
+
+    @Test func confirmTotpHasNoAccountNameWhenTheUriHasNoPath() throws {
+        let entry = try #require(confirmTotpEntry(forUri: "otpauth://totp?secret=JBSWY3DPEHPK3PXP&issuer=Auth0"))
+        #expect(entry.accountName == nil)
+        #expect(entry.issuer == "Auth0")
+        #expect(entry.secret == "JBSWY3DPEHPK3PXP")
+    }
+
+    @Test(arguments: ["not a uri", "", "Auth0:alice"])
+    func confirmTotpKeepsAUriItCannotReadWithoutValues(uri: String) throws {
+        let entry = try #require(confirmTotpEntry(forUri: uri))
+        #expect(entry.uri == uri)
+        #expect(entry.secret == nil)
+        #expect(entry.issuer == nil)
+        #expect(entry.accountName == nil)
+    }
+
+    @Test func confirmTotpReadsEachValueOnItsOwn() throws {
+        // A secret that isn't valid percent-encoding is left out, and the label is still read.
+        let badSecret = try #require(confirmTotpEntry(forUri: "otpauth://totp/Auth0:alice?secret=%FF&issuer=Auth0"))
+        #expect(badSecret.secret == nil)
+        #expect(badSecret.issuer == "Auth0")
+        #expect(badSecret.accountName == "alice")
+        // A label that isn't valid percent-encoding leaves out the issuer and the account name, and the secret is still read.
+        let badLabel = try #require(confirmTotpEntry(forUri: "otpauth://totp/%zz:%zz?secret=JBSWY3DPEHPK3PXP"))
+        #expect(badLabel.secret == "JBSWY3DPEHPK3PXP")
+        #expect(badLabel.issuer == nil)
+        #expect(badLabel.accountName == nil)
+    }
+
     @Test func confirmTotpHasNoSecretWhenTheUriHasNone() throws {
         let uri = "otpauth://totp/Auth0:alice@example.com?issuer=Auth0"
         let entry = try #require(confirmTotpEntry(forUri: uri))
@@ -164,7 +361,9 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         "otpauth://totp/a<b>{c}|d:alice?secret=JBSWY3DPEHPK3PXP",
         "otpauth://totp/Auth0:alice?issuer=Auth0&algorithm=SHA1&secret=JBSWY3DPEHPK3PXP&digits=6&period=30",
         "otpauth://totp/Auth0:alice?secret=JBSWY3DPEHPK3PXP#section",
-        "otpauth://totp/Auth0:alice?%73ecret=JBSWY3DPEHPK3PXP"
+        "otpauth://totp/Auth0:alice?%73ecret=JBSWY3DPEHPK3PXP",
+        // An item whose name isn't valid percent-encoding is not the `secret` item, so the next one is.
+        "otpauth://totp/Auth0:alice?se%zzcret=WRONGSECRET&secret=JBSWY3DPEHPK3PXP"
     ])
     func confirmTotpReadsTheSecretWhateverElseTheUriHolds(uri: String) throws {
         let entry = try #require(confirmTotpEntry(forUri: uri))
@@ -211,22 +410,59 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         #expect(actions == [.enrollPhone(deliveryMethods: [.text])])
     }
 
+    @Test func enrollPhoneKeepsAnEmptyListOfDeliveryMethods() {
+        let actions = parsedActions([["action": "action:enroll:phone:v1", "delivery_methods": [String]()]])
+        #expect(actions == [.enrollPhone(deliveryMethods: [])])
+    }
+
+    @Test func enrollPhoneKeepsTheActionWhenItKnowsNoneOfTheDeliveryMethods() {
+        let actions = parsedActions([["action": "action:enroll:phone:v1", "delivery_methods": ["carrier_pigeon", "fax"]]])
+        #expect(actions == [.enrollPhone(deliveryMethods: [])])
+    }
+
     @Test func dropsEnrollPhoneWithoutDeliveryMethods() {
         #expect(parsedActions([["action": "action:enroll:phone:v1"]]).isEmpty)
     }
 
-    @Test func parsesEnrollPushStoreLinks() {
+    @Test func dropsEnrollPhoneWhenDeliveryMethodsIsNotAList() {
+        #expect(parsedActions([["action": "action:enroll:phone:v1", "delivery_methods": "text"]]).isEmpty)
+    }
+
+    @Test func dropsEnrollPhoneWhenADeliveryMethodIsNotAString() {
+        // The API sends a list of strings. A list with anything else in it is not what the spec describes, so the offer is
+        // dropped like any other entry the SDK can't read, as `challengePhone` is.
+        let actions = parsedActions([["action": "action:enroll:phone:v1", "delivery_methods": ["text", 1]]])
+        #expect(actions.isEmpty)
+    }
+
+    @Test func parsesEnrollPushStoreLinksAndAppName() {
         let actions = parsedActions([[
             "action": "action:enroll:push:v1",
             "apple_app_link": "https://apps.apple.com/app/guardian",
-            "google_app_link": "https://play.google.com/store/apps/details?id=guardian"
+            "google_app_link": "https://play.google.com/store/apps/details?id=guardian",
+            "app_name": "Auth0 Guardian"
         ]])
         #expect(actions == [.enrollPush(appleAppLink: "https://apps.apple.com/app/guardian",
-                                        googleAppLink: "https://play.google.com/store/apps/details?id=guardian")])
+                                        googleAppLink: "https://play.google.com/store/apps/details?id=guardian",
+                                        appName: "Auth0 Guardian")])
     }
 
-    @Test func enrollPushStoreLinksAreOptional() {
-        #expect(parsedActions([["action": "action:enroll:push:v1"]]) == [.enrollPush(appleAppLink: nil, googleAppLink: nil)])
+    @Test func enrollPushValuesAreOptional() {
+        let actions = parsedActions([["action": "action:enroll:push:v1"]])
+        #expect(actions == [.enrollPush(appleAppLink: nil, googleAppLink: nil, appName: nil)])
+    }
+
+    @Test func enrollPushReadsEachValueOnItsOwn() {
+        // A value that isn't a string is left out, and the others are still read.
+        let actions = parsedActions([[
+            "action": "action:enroll:push:v1",
+            "apple_app_link": 1,
+            "google_app_link": "https://play.google.com/store/apps/details?id=guardian",
+            "app_name": ["Auth0 Guardian"]
+        ]])
+        #expect(actions == [.enrollPush(appleAppLink: nil,
+                                        googleAppLink: "https://play.google.com/store/apps/details?id=guardian",
+                                        appName: nil)])
     }
 
     @Test func parsesEnrollRecoveryCode() {
@@ -248,42 +484,41 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
             ["action": "action:enroll:totp:v1"],
             ["action": "action:enroll:phone:v1", "delivery_methods": ["text"]]
         ])
-        #expect(actions == [.enrollPush(appleAppLink: nil, googleAppLink: nil),
+        #expect(actions == [.enrollPush(appleAppLink: nil, googleAppLink: nil, appName: nil),
                             .enrollTotp,
                             .enrollPhone(deliveryMethods: [.text])])
     }
 
-    // MARK: enrollTotp
+    // MARK: Every step
 
-    @Test func enrollTotpFailsLocallyWithNoSession() async {
+    @Test(arguments: MFAEnrollmentStep.all)
+    func aStepFailsLocallyWithNoSession(step: MFAEnrollmentStep) async {
+        // No handler is set: a request would be recorded as an issue.
         let sut = makeEnrollClient()
-        do {
-            _ = try await sut.enrollTotp().start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            #expect(error.code == "no_active_session")
-            #expect(error.statusCode == 0)
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        let error = await expectFailure { try await step.start(on: sut) }
+        #expect(error?.code == "no_active_session")
+        #expect(error?.statusCode == 0)
     }
 
-    @Test func enrollTotpSendsCorrectBody() async {
+    @Test(arguments: MFAEnrollmentStep.all)
+    func aStepSendsTheCorrectBody(step: MFAEnrollmentStep) async {
         let sut = makeEnrollClient()
         await startFlow(sut)
 
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
             body = requestBody(req)
-            return (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:confirm:totp:v1", "uri": totpUri]]))
+            return (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: []))
         }
-        _ = try? await sut.enrollTotp().start()
+        _ = try? await step.start(on: sut)
 
-        #expect(body?["action"] as? String == "action:enroll:totp:v1")
-        #expect(body?["auth_session"] as? String == "sess_001")
-        #expect(body?["client_id"] as? String == "TEST_CLIENT_ID")
-        #expect(body?.count == 3)
+        var expected = step.expectedBody
+        expected["auth_session"] = "sess_001"
+        expected["client_id"] = "TEST_CLIENT_ID"
+        #expect(body as? [String: String] == expected)
     }
+
+    // MARK: enrollTotp
 
     @Test func enrollTotpDeliversTheConfirmationStepAndRotatesTheSession() async {
         let sut = makeEnrollClient()
@@ -292,18 +527,8 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:confirm:totp:v1", "uri": totpUri]]))
         }
-        do {
-            _ = try await sut.enrollTotp().start()
-            Issue.record("Expected a continuation")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.none, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.confirmTotp(uri: totpUri, secret: "JBSWY3DPEHPK3PXP")])
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        let next = await expectContinuation(.none) { try await sut.enrollTotp().start() }
+        #expect(next == [.confirmTotp(totp: expectedTotp)])
 
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
@@ -315,37 +540,6 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
     }
 
     // MARK: confirmTotp
-
-    @Test func confirmTotpFailsLocallyWithNoSession() async {
-        let sut = makeEnrollClient()
-        do {
-            _ = try await sut.confirmTotp("123456").start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            #expect(error.code == "no_active_session")
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
-    }
-
-    @Test func confirmTotpSendsCorrectBody() async {
-        let sut = makeEnrollClient()
-        await startFlow(sut)
-
-        var body: [String: Any]?
-        EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
-            if req.url?.path.hasSuffix("/oauth/token") == true { return (enrollResponse(status: 200), enrollCredentials()) }
-            body = requestBody(req)
-            return (enrollResponse(status: 200), enrollJSON(["authorization_code": "auth0_ac_test123"]))
-        }
-        _ = try? await sut.confirmTotp("123456").start()
-
-        #expect(body?["action"] as? String == "action:confirm:totp:v1")
-        #expect(body?["otp"] as? String == "123456")
-        #expect(body?["auth_session"] as? String == "sess_001")
-        #expect(body?["client_id"] as? String == "TEST_CLIENT_ID")
-        #expect(body?.count == 4)
-    }
 
     @Test func confirmTotpExchangesTheAuthorizationCodeWithTheFlowVerifier() async throws {
         let sut = makeEnrollClient()
@@ -381,18 +575,8 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
             (enrollResponse(status: 403),
              enrollContinuation(session: "sess_002", description: "invalid_code", next: [["action": "action:confirm:totp:v1", "uri": totpUri]]))
         }
-        do {
-            _ = try await sut.confirmTotp("000000").start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.invalidCode, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.confirmTotp(uri: totpUri, secret: "JBSWY3DPEHPK3PXP")])
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        let next = await expectContinuation(.invalidCode) { try await sut.confirmTotp("000000").start() }
+        #expect(next == [.confirmTotp(totp: expectedTotp)])
 
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
@@ -408,21 +592,7 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         let sut = makeEnrollClient()
         await startFlow(sut)
 
-        EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
-            (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:enroll:recovery-code:v1"]]))
-        }
-        do {
-            _ = try await sut.confirmTotp("123456").start()
-            Issue.record("Expected a continuation")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.none, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.enrollRecoveryCode])
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        await expectRecoveryCodeStep(on: sut) { try await sut.confirmTotp("123456").start() }
     }
 
     @Test func confirmTotpKeepsTheSessionAfterANetworkFailure() async {
@@ -430,16 +600,10 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         await startFlow(sut)
 
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in throw URLError(.notConnectedToInternet) }
-        do {
-            _ = try await sut.confirmTotp("123456").start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            guard case .network = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-        } catch {
-            Issue.record("Wrong error type: \(error)")
+        let error = await expectFailure { try await sut.confirmTotp("123456").start() }
+        guard case .network? = error?.reason else {
+            Issue.record("Unexpected reason: \(String(describing: error?.reason))")
+            return
         }
 
         var body: [String: Any]?
@@ -454,38 +618,6 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
 
     // MARK: enrollPhone
 
-    @Test func enrollPhoneFailsLocallyWithNoSession() async {
-        let sut = makeEnrollClient()
-        do {
-            _ = try await sut.enrollPhone("+14155550123", deliveryMethod: .text).start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            #expect(error.code == "no_active_session")
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
-    }
-
-    @Test(arguments: [(PhoneDeliveryMethod.text, "text"), (PhoneDeliveryMethod.voice, "voice")])
-    func enrollPhoneSendsCorrectBody(method: PhoneDeliveryMethod, wire: String) async {
-        let sut = makeEnrollClient()
-        await startFlow(sut, next: [["action": "action:enroll:phone:v1", "delivery_methods": ["text", "voice"]]])
-
-        var body: [String: Any]?
-        EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
-            body = requestBody(req)
-            return (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:otp:v1", "channel": "sms"]]))
-        }
-        _ = try? await sut.enrollPhone("+14155550123", deliveryMethod: method).start()
-
-        #expect(body?["action"] as? String == "action:enroll:phone:v1")
-        #expect(body?["phone"] as? String == "+14155550123")
-        #expect(body?["delivery_method"] as? String == wire)
-        #expect(body?["auth_session"] as? String == "sess_001")
-        #expect(body?["client_id"] as? String == "TEST_CLIENT_ID")
-        #expect(body?.count == 5)
-    }
-
     @Test func enrollPhoneIsConfirmedWithTheOobCode() async {
         let sut = makeEnrollClient()
         await startFlow(sut, next: [["action": "action:enroll:phone:v1", "delivery_methods": ["text"]]])
@@ -493,18 +625,8 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:otp:v1", "channel": "sms", "identifier": "+1*****123"]]))
         }
-        do {
-            _ = try await sut.enrollPhone("+14155550123", deliveryMethod: .text).start()
-            Issue.record("Expected a continuation")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.none, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.verifyOTP(channel: .sms, identifier: "+1*****123")])
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        let next = await expectContinuation(.none) { try await sut.enrollPhone("+14155550123", deliveryMethod: .text).start() }
+        #expect(next == [.verifyOTP(channel: .sms, identifier: "+1*****123")])
 
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
@@ -519,6 +641,17 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         #expect(body?["type"] as? String == "oob")
     }
 
+    @Test func phoneEnrollmentCanContinueWithTheRecoveryCodeStep() async {
+        let sut = makeEnrollClient()
+        await startFlow(sut, next: [["action": "action:enroll:phone:v1", "delivery_methods": ["text"]]])
+        EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
+            (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:otp:v1", "channel": "sms", "identifier": "+1*****123"]]))
+        }
+        _ = try? await sut.enrollPhone("+14155550123", deliveryMethod: .text).start()
+
+        await expectRecoveryCodeStep(on: sut) { try await sut.verifyOtp("123456", type: .oob).start() }
+    }
+
     @Test func enrollPhoneWithARejectedNumberLetsTheUserTryAnother() async {
         let sut = makeEnrollClient()
         await startFlow(sut, next: [["action": "action:enroll:phone:v1", "delivery_methods": ["text"]]])
@@ -528,18 +661,8 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
              enrollContinuation(session: "sess_002", description: "invalid_phone",
                                 next: [["action": "action:enroll:phone:v1", "delivery_methods": ["text"]]]))
         }
-        do {
-            _ = try await sut.enrollPhone("123", deliveryMethod: .text).start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.invalidPhone, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.enrollPhone(deliveryMethods: [.text])])
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        let next = await expectContinuation(.invalidPhone) { try await sut.enrollPhone("123", deliveryMethod: .text).start() }
+        #expect(next == [.enrollPhone(deliveryMethods: [.text])])
 
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
@@ -559,49 +682,11 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
              enrollContinuation(session: "sess_002", description: "too_many_requests",
                                 next: [["action": "action:enroll:phone:v1", "delivery_methods": ["text"]]]))
         }
-        do {
-            _ = try await sut.enrollPhone("+14155550123", deliveryMethod: .text).start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.tooManyRequests, _) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        let next = await expectContinuation(.tooManyRequests) { try await sut.enrollPhone("+14155550123", deliveryMethod: .text).start() }
+        #expect(next == [.enrollPhone(deliveryMethods: [.text])])
     }
 
     // MARK: enrollPush
-
-    @Test func enrollPushFailsLocallyWithNoSession() async {
-        let sut = makeEnrollClient()
-        do {
-            _ = try await sut.enrollPush().start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            #expect(error.code == "no_active_session")
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
-    }
-
-    @Test func enrollPushSendsCorrectBody() async {
-        let sut = makeEnrollClient()
-        await startFlow(sut, next: [["action": "action:enroll:push:v1"]])
-
-        var body: [String: Any]?
-        EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
-            body = requestBody(req)
-            return (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian"]]))
-        }
-        _ = try? await sut.enrollPush().start()
-
-        #expect(body?["action"] as? String == "action:enroll:push:v1")
-        #expect(body?["auth_session"] as? String == "sess_001")
-        #expect(body?["client_id"] as? String == "TEST_CLIENT_ID")
-        #expect(body?.count == 3)
-    }
 
     @Test func enrollPushIsConfirmedByPollingVerifyOob() async throws {
         let sut = makeEnrollClient()
@@ -610,32 +695,16 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian"]]))
         }
-        do {
-            _ = try await sut.enrollPush().start()
-            Issue.record("Expected a continuation")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.none, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.verifyOob(pollInMs: 2000, uri: "otpauth://guardian")])
-        }
+        let started = await expectContinuation(.none) { try await sut.enrollPush().start() }
+        #expect(started == [.verifyOob(pollInMs: 2000, uri: "otpauth://guardian")])
 
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403),
              enrollContinuation(session: "sess_003", description: "authorization_pending",
                                 next: [["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian"]]))
         }
-        do {
-            _ = try await sut.verifyOob().start()
-            Issue.record("Expected the push to be pending")
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(.authorizationPending, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.verifyOob(pollInMs: 2000, uri: "otpauth://guardian")])
-        }
+        let pending = await expectContinuation(.authorizationPending) { try await sut.verifyOob().start() }
+        #expect(pending == [.verifyOob(pollInMs: 2000, uri: "otpauth://guardian")])
 
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
             if req.url?.path.hasSuffix("/oauth/token") == true { return (enrollResponse(status: 200), enrollCredentials()) }
@@ -646,35 +715,44 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         #expect(credentials.accessToken == "test_access_token")
     }
 
-    // MARK: enrollRecoveryCode
-
-    @Test func enrollRecoveryCodeFailsLocallyWithNoSession() async {
+    @Test func pushEnrollmentCanContinueWithTheRecoveryCodeStep() async {
         let sut = makeEnrollClient()
-        do {
-            _ = try await sut.enrollRecoveryCode().start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            #expect(error.code == "no_active_session")
-        } catch {
-            Issue.record("Wrong error type: \(error)")
+        await startFlow(sut, next: [["action": "action:enroll:push:v1"]])
+        EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
+            (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian"]]))
         }
+        _ = try? await sut.enrollPush().start()
+
+        await expectRecoveryCodeStep(on: sut) { try await sut.verifyOob().start() }
     }
 
-    @Test func enrollRecoveryCodeSendsCorrectBody() async {
+    @Test func aPushEnrollmentThatExpiredCanStartOver() async {
         let sut = makeEnrollClient()
-        await startFlow(sut, next: [["action": "action:enroll:recovery-code:v1"]])
+        await startFlow(sut, next: [["action": "action:enroll:push:v1"], ["action": "action:enroll:totp:v1"]])
+        EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
+            (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian?tx=1"]]))
+        }
+        _ = try? await sut.enrollPush().start()
 
+        // The QR code expires: the server restarts the enrollment, with a new session and the enroll actions again.
+        EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
+            (enrollResponse(status: 403),
+             enrollContinuation(session: "sess_003", description: "enrollment_expired",
+                                next: [["action": "action:enroll:push:v1"], ["action": "action:enroll:totp:v1"]]))
+        }
+        let offered = await expectContinuation(.enrollmentExpired) { try await sut.verifyOob().start() }
+        #expect(offered == [.enrollPush(appleAppLink: nil, googleAppLink: nil, appName: nil), .enrollTotp])
+
+        // Starting over carries the new session and answers with a new QR code.
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
             body = requestBody(req)
-            return (enrollResponse(status: 403), enrollContinuation(session: "sess_002", next: [["action": "action:confirm:recovery-code:v1", "new_code": "ABCD-1234"]]))
+            return (enrollResponse(status: 403), enrollContinuation(session: "sess_004", next: [["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian?tx=2"]]))
         }
-        _ = try? await sut.enrollRecoveryCode().start()
-
-        #expect(body?["action"] as? String == "action:enroll:recovery-code:v1")
-        #expect(body?["auth_session"] as? String == "sess_001")
-        #expect(body?["client_id"] as? String == "TEST_CLIENT_ID")
-        #expect(body?.count == 3)
+        let again = await expectContinuation(.none) { try await sut.enrollPush().start() }
+        #expect(body?["action"] as? String == "action:enroll:push:v1")
+        #expect(body?["auth_session"] as? String == "sess_003")
+        #expect(again == [.verifyOob(pollInMs: 2000, uri: "otpauth://guardian?tx=2")])
     }
 
     // MARK: Whole flow
@@ -700,15 +778,8 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403), enrollContinuation(session: "sess_004", next: [["action": "action:confirm:recovery-code:v1", "new_code": "ABCD-1234"]]))
         }
-        do {
-            _ = try await sut.enrollRecoveryCode().start()
-        } catch let error as EmbeddedAuthError {
-            guard case .insufficientAuthorization(_, let next) = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-            #expect(next == [.confirmRecoveryCode(newCode: "ABCD-1234")])
-        }
+        let next = await expectContinuation(.none) { try await sut.enrollRecoveryCode().start() }
+        #expect(next == [.confirmRecoveryCode(newCode: "ABCD-1234")])
 
         var body: [String: Any]?
         EmbeddedAuthEnrollMockProtocol.requestHandler = { req in
@@ -731,26 +802,15 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403), enrollJSON(["error": "access_denied", "error_description": "too_many_authenticators"]))
         }
-        do {
-            _ = try await sut.enrollTotp().start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            guard case .tooManyAuthenticators = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-        } catch {
-            Issue.record("Wrong error type: \(error)")
+        let denied = await expectFailure { try await sut.enrollTotp().start() }
+        guard case .tooManyAuthenticators? = denied?.reason else {
+            Issue.record("Unexpected reason: \(String(describing: denied?.reason))")
+            return
         }
 
-        do {
-            _ = try await sut.enrollTotp().start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            #expect(error.code == "no_active_session")
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        // The flow has ended: the session is gone, and the same handler would answer a request that was sent anyway.
+        let ended = await expectFailure { try await sut.enrollTotp().start() }
+        #expect(ended?.code == "no_active_session")
     }
 
     @Test func noEligibleFactorsStillReportsNoEligibleFactors() async {
@@ -760,16 +820,10 @@ struct EmbeddedAuthMFAEnrollmentClientTests {
         EmbeddedAuthEnrollMockProtocol.requestHandler = { _ in
             (enrollResponse(status: 403), enrollJSON(["error": "access_denied", "error_description": "no_eligible_factors"]))
         }
-        do {
-            _ = try await sut.enrollTotp().start()
-            Issue.record("Expected failure")
-        } catch let error as EmbeddedAuthError {
-            guard case .noEligibleFactors = error.reason else {
-                Issue.record("Unexpected reason: \(error.reason)")
-                return
-            }
-        } catch {
-            Issue.record("Wrong error type: \(error)")
+        let denied = await expectFailure { try await sut.enrollTotp().start() }
+        guard case .noEligibleFactors? = denied?.reason else {
+            Issue.record("Unexpected reason: \(String(describing: denied?.reason))")
+            return
         }
     }
 }

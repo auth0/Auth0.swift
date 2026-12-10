@@ -511,6 +511,43 @@ struct EmbeddedAuthClientTests {
         }
     }
 
+    @Test func challengeEmailAtTheSendLimitEndsTheFlow() async {
+        let sut = makeClient()
+        EmbeddedAuthClientMockProtocol.requestHandler = { _ in
+            (response(status: 403),
+             insufficientAuthData(session: "sess_001",
+                                  nextActions: [["action": "action:challenge:email:v1", "index": 0, "identifier": "al**@example.com"]]))
+        }
+        _ = try? await sut.authorize(connection: "test-connection").start()
+
+        // swiftlint:disable:next force_try
+        let limitData = try! JSONSerialization.data(withJSONObject: [
+            "error": "access_denied",
+            "error_description": "too_many_resend_attempts"
+        ])
+        EmbeddedAuthClientMockProtocol.requestHandler = { _ in (response(status: 403), limitData) }
+        do {
+            _ = try await sut.challengeEmail(index: 0).start()
+            Issue.record("Expected failure")
+        } catch let error as EmbeddedAuthError {
+            guard case .tooManyResendAttempts = error.reason else {
+                Issue.record("Expected .tooManyResendAttempts, got \(error.reason)"); return
+            }
+        } catch {
+            Issue.record("Wrong error type: \(error)")
+        }
+
+        // The flow has ended: the session is gone.
+        do {
+            _ = try await sut.challengeEmail(index: 0).start()
+            Issue.record("Expected failure")
+        } catch let error as EmbeddedAuthError {
+            #expect(error.code == "no_active_session")
+        } catch {
+            Issue.record("Wrong error type: \(error)")
+        }
+    }
+
     @Test func unknownErrorClearsSession() async {
         let sut = makeClient()
         // Establish session

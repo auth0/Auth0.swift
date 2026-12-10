@@ -305,6 +305,23 @@ class SensitiveDataRedactorSpec: QuickSpec {
                     expect(result).to(contain("poll_in_ms"))
                 }
 
+                it("should redact a uri at the top level of the body") {
+                    let json = """
+                    {
+                        "uri": "otpauth://guardian?enrollment_tx_id=TOP-LEVEL-SECRET",
+                        "poll_in_ms": 2000
+                    }
+                    """
+                    let data = json.data(using: .utf8)!
+
+                    let result = SensitiveDataRedactor.redact(data)
+
+                    expect(result).toNot(beNil())
+                    expect(result).toNot(contain("TOP-LEVEL-SECRET"))
+                    expect(result).to(contain("<REDACTED>"))
+                    expect(result).to(contain("poll_in_ms"))
+                }
+
                 it("should redact auth_session nested in a dict") {
                     let json = """
                     {

@@ -24,6 +24,9 @@ public enum EmbeddedAuthErrorReason: Sendable {
     /// Terminal: too many wrong OTP submissions. Restart the flow.
     case tooManyWrongOtpAttempts
 
+    /// Terminal: the limit of verification codes sent to this identifier was reached. Restart the flow.
+    case tooManyResendAttempts
+
     /// Terminal: the push (out-of-band) challenge expired or could not be found. Restart the flow.
     case challengeExpired
 
@@ -163,6 +166,13 @@ public enum EmbeddedAuthErrorReason: Sendable {
         ///
         /// Wait before calling ``EmbeddedAuth/enrollPhone(_:deliveryMethod:)`` again.
         case tooManyRequests
+
+        /// The push enrollment's QR code expired, or the enrollment was replaced or no longer exists.
+        ///
+        /// The flow is still open and `nextActions` offers the enroll actions again. Call ``EmbeddedAuth/enrollPush()``
+        /// again for a new QR code. Unlike an expired push challenge, which fails with
+        /// ``EmbeddedAuthErrorReason/challengeExpired``, it doesn't end the flow.
+        case enrollmentExpired
 
         #if PASSKEYS_PLATFORM
         /// The passkey couldn't be verified.

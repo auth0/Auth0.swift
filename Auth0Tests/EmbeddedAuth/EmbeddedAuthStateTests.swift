@@ -226,6 +226,7 @@ struct EmbeddedAuthStateTests {
 
     @Test(arguments: [
         ["error": "access_denied", "error_description": "too_many_wrong_otp_attempts"],
+        ["error": "access_denied", "error_description": "too_many_resend_attempts"],
         ["error": "invalid_request", "error_description": "Invalid request"],
         ["error": "invalid_grant", "error_description": "bad code"],
         ["error": "something_new"]

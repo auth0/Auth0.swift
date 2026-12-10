@@ -13,6 +13,7 @@
 		0F6B4AC10673B31597E39278 /* PasswordEnrollmentChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70F0679C8E8E5F0048DE88F /* PasswordEnrollmentChallenge.swift */; };
 		0FFE53444E5A243D940BA8C7 /* PARUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E8FEDE0DF1C1FFEE83CEA8 /* PARUtils.swift */; };
 		1118DD28D56941318666F4BF /* Nimble in Frameworks */ = {isa = PBXBuildFile; productRef = F7D43A01CA9449B3B32DEAA0 /* Nimble */; };
+		11AE0051F9860319F1707699 /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		1390555BB144493384F45B4C /* JWT+Header.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D6B23D0BBA500074024 /* JWT+Header.swift */; };
 		14870DC1A047069AD14D359D /* PARWebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D49A114A2453046747C148 /* PARWebAuth.swift */; };
 		1C3005E3B70A3F6A5C356A67 /* MyAccountUpdateProfileSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD394A69334959993EC911D /* MyAccountUpdateProfileSpec.swift */; };
@@ -24,7 +25,11 @@
 		2A96D9CA87606B693FEABC0C /* PARWebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D49A114A2453046747C148 /* PARWebAuth.swift */; };
 		2EAEF024401A726FC7100CCD /* PasswordEnrollmentChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70F0679C8E8E5F0048DE88F /* PasswordEnrollmentChallenge.swift */; };
 		2Z7FPPVSUUJRZC06V5RA8B2B /* BiometricPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KDG54I4VDN4TZII38JVUS4AP /* BiometricPolicy.swift */; };
+		32F15A34365B344F05EAF32B /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
+		33B3B88876620C8D765524F5 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
+		34293873A0C305BFFD43950C /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		3B089409B59588F1B4DE92AD /* UpdateUserProfileRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FECAF3D6E11A7CE7C9C2B52 /* UpdateUserProfileRequest.swift */; };
+		3E6319E02E67828AB78D163D /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		3F256381C5D8A872EC259CDB /* PARTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF123110E42EC5CBB8BF169 /* PARTransaction.swift */; };
 		3F2B335116974019B4CAFAFD /* PasswordPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C042EE2830B50E3F0005CDFF /* PasswordPolicy.swift */; };
 		40BD085C4A115ACD55577744 /* PARWebAuthSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42370625A7B309DDD4F5A840 /* PARWebAuthSpec.swift */; };
@@ -36,8 +41,9 @@
 		4BB16993DDF6AA30E97A5B66 /* PARWebAuthSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42370625A7B309DDD4F5A840 /* PARWebAuthSpec.swift */; };
 		4DA2D382B2A64A809FF7AC30 /* Quick in Frameworks */ = {isa = PBXBuildFile; productRef = C5F5F3AEAC454B56A586D024 /* Quick */; };
 		4DB1A784D5BF4CD9C14E9926 /* AuthorizationCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF978746AFDAE6595E37F3A2 /* AuthorizationCode.swift */; };
-		54E27F6343FED3E1F3F5C2BC /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
 		52119DC9F3211982385CBC6E /* GetUserProfileOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF969CC1E399664370292851 /* GetUserProfileOptions.swift */; };
+		52475D3DA41C4F650A1D30EB /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
+		54E27F6343FED3E1F3F5C2BC /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
 		5B0893E620F8A52100FBF962 /* CredentialsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BEDE1891EC21B040007300D /* CredentialsManager.swift */; };
 		5B0893E720F8A52400FBF962 /* CredentialsManagerError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5E93F81EC45C22002A37F9 /* CredentialsManagerError.swift */; };
 		5B16D88E1F7141A0009476A5 /* ASProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B16D88C1F7141A0009476A5 /* ASProvider.swift */; };
@@ -71,7 +77,6 @@
 		5C0AF09E2833420200162044 /* WebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0AF09C2833420200162044 /* WebAuthentication.swift */; };
 		5C0E5B6D2DE1100000D38F4C /* Mocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552D23C9123000C89615 /* Mocks.swift */; };
 		5C0E5B6E2DE1100100D38F4D /* SpyCredentialsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552E23C9123100C89616 /* SpyCredentialsStorage.swift */; };
-		11AE0051F9860319F1707699 /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		5C0E5B712DE915DB00D38F4C /* JWTDecode.xcframework in Copy Files */ = {isa = PBXBuildFile; fileRef = 5CD9FC8426FE30EB009C2B27 /* JWTDecode.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5C0E5B722DE915E100D38F4C /* SimpleKeychain.xcframework in Copy Files */ = {isa = PBXBuildFile; fileRef = 5CD9FC8526FE30EB009C2B27 /* SimpleKeychain.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5C0E5B732DE915EB00D38F4C /* JWTDecode.xcframework in Copy Files */ = {isa = PBXBuildFile; fileRef = 5CD9FC8426FE30EB009C2B27 /* JWTDecode.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -178,7 +183,6 @@
 		5C4F552E23C9123000C89615 /* Generators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552C23C9123000C89615 /* Generators.swift */; };
 		5C4F553123C9123000C89615 /* Mocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552D23C9123000C89615 /* Mocks.swift */; };
 		5C4F553223C9123100C89616 /* SpyCredentialsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552E23C9123100C89616 /* SpyCredentialsStorage.swift */; };
-		3E6319E02E67828AB78D163D /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		5C4F553523C9124200C89615 /* JWKSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F553423C9124200C89615 /* JWKSpec.swift */; };
 		5C4F553A23C9125600C89615 /* JWTAlgorithmSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F553923C9125600C89615 /* JWTAlgorithmSpec.swift */; };
 		5C505FAC2E216677005D0757 /* DPoPError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C505FAB2E216672005D0757 /* DPoPError.swift */; };
@@ -309,7 +313,6 @@
 		5CE775A2244FCF2000D054A0 /* Generators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552C23C9123000C89615 /* Generators.swift */; };
 		5CE775A3244FCF3600D054A0 /* Mocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552D23C9123000C89615 /* Mocks.swift */; };
 		5CE775A4244FCF3700D054A1 /* SpyCredentialsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552E23C9123100C89616 /* SpyCredentialsStorage.swift */; };
-		34293873A0C305BFFD43950C /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		5CE775A4244FCF3A00D054A0 /* BioAuthenticationSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B9262C11ECF0CBA00F4F6D3 /* BioAuthenticationSpec.swift */; };
 		5CE775A5244FCF3F00D054A0 /* IDTokenValidatorBaseSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D7523D0C15000074024 /* IDTokenValidatorBaseSpec.swift */; };
 		5CE775A6244FCF4100D054A0 /* IDTokenValidatorMocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D5323D0BA4B00074024 /* IDTokenValidatorMocks.swift */; };
@@ -436,16 +439,9 @@
 		5FDE875B1D8A424700EA27DC /* Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874A1D8A424700EA27DC /* Authentication.swift */; };
 		5FDE875C1D8A424700EA27DC /* Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874A1D8A424700EA27DC /* Authentication.swift */; };
 		5FDE875D1D8A424700EA27DC /* AuthenticationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874B1D8A424700EA27DC /* AuthenticationError.swift */; };
-		33B3B88876620C8D765524F5 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		5FDE875E1D8A424700EA27DC /* AuthenticationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874B1D8A424700EA27DC /* AuthenticationError.swift */; };
-		9B47AA4B4B524246597C602A /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
-		9D6BAAD5A27A2B857AD1E64E /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		5FDE875F1D8A424700EA27DC /* AuthenticationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874B1D8A424700EA27DC /* AuthenticationError.swift */; };
-		A941D36D922B752AB2B31FB1 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		5FDE87601D8A424700EA27DC /* AuthenticationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874B1D8A424700EA27DC /* AuthenticationError.swift */; };
-		C4B65A21E941E6B75DA3BBDD /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
-		C61CF08519D367DA237EB41C /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
-		D428289A5BA6CCCC6B3FDB59 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		5FDE87691D8A424700EA27DC /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874E1D8A424700EA27DC /* Credentials.swift */; };
 		5FDE876A1D8A424700EA27DC /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874E1D8A424700EA27DC /* Credentials.swift */; };
 		5FDE876B1D8A424700EA27DC /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874E1D8A424700EA27DC /* Credentials.swift */; };
@@ -488,15 +484,11 @@
 		6287D5CA2EE30033001E1651 /* OSUnifiedLoggingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6287D5C62EE30033001E1651 /* OSUnifiedLoggingService.swift */; };
 		6287D5CB2EE30033001E1651 /* OSUnifiedLoggingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6287D5C62EE30033001E1651 /* OSUnifiedLoggingService.swift */; };
 		62BD27002EEA928F001FC67C /* SynchronizationBarrier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BD26FF2EEA928F001FC67C /* SynchronizationBarrier.swift */; };
-		DD1F2C12B093AA9CEB99E274 /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		62BD27012EEA928F001FC67C /* SynchronizationBarrier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BD26FF2EEA928F001FC67C /* SynchronizationBarrier.swift */; };
-		9A06DFAE31814BFEF6BDFFEB /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		62BD27022EEA928F001FC67C /* SynchronizationBarrier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BD26FF2EEA928F001FC67C /* SynchronizationBarrier.swift */; };
-		52475D3DA41C4F650A1D30EB /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		62BD27032EEA928F001FC67C /* SynchronizationBarrier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BD26FF2EEA928F001FC67C /* SynchronizationBarrier.swift */; };
-		649B6ED0723970F7E7BC884D /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		62BD27042EEA928F001FC67C /* SynchronizationBarrier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BD26FF2EEA928F001FC67C /* SynchronizationBarrier.swift */; };
-		AE0D22ADA00FA725789F62CD /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
+		649B6ED0723970F7E7BC884D /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		64FB21FB70264C36B98F00C1 /* ClaimValidators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D7023D0BED200074024 /* ClaimValidators.swift */; };
 		650154A40EA19AD9BD51060D /* PARTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF123110E42EC5CBB8BF169 /* PARTransaction.swift */; };
 		659BDC8930D67C0B16E1964D /* PARUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E8FEDE0DF1C1FFEE83CEA8 /* PARUtils.swift */; };
@@ -519,6 +511,9 @@
 		970BC36C25C27095007A7745 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
 		970BC36D25C27095007A7745 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
 		970BC36E25C27095007A7745 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
+		9A06DFAE31814BFEF6BDFFEB /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
+		9B47AA4B4B524246597C602A /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
+		9D6BAAD5A27A2B857AD1E64E /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		A4FB29CA5398339FCF7DF912 /* UpdateUserProfileRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FECAF3D6E11A7CE7C9C2B52 /* UpdateUserProfileRequest.swift */; };
 		A4PF2C6UJAB9I6DXDJUTRG3B /* BiometricPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KDG54I4VDN4TZII38JVUS4AP /* BiometricPolicy.swift */; };
 		A6DB069B95BFEB19BB664627 /* PasswordPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C042EE2830B50E3F0005CDFF /* PasswordPolicy.swift */; };
@@ -527,7 +522,12 @@
 		A7DDDF6D2BC9A81E0077B067 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7DDDF6B2BC9A81E0077B067 /* PrivacyInfo.xcprivacy */; };
 		A7DDDF6E2BC9A81E0077B067 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7DDDF6B2BC9A81E0077B067 /* PrivacyInfo.xcprivacy */; };
 		A7DDDF702BC9A93F0077B067 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7DDDF6B2BC9A81E0077B067 /* PrivacyInfo.xcprivacy */; };
+		A941D36D922B752AB2B31FB1 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
+		A9E0C1A2300000000000A001 /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
+		A9E0C1A2300000000000A002 /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
+		A9E0C1A2300000000000A003 /* ChallengeGeneratorSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F09C6A61D07532B00727E55 /* ChallengeGeneratorSpec.swift */; };
 		AA902D3A55E34916A686F41E /* ClaimValidators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D7023D0BED200074024 /* ClaimValidators.swift */; };
+		AE0D22ADA00FA725789F62CD /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		B1D3E82D358A988EF8D4BB2A /* AuthorizationCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF978746AFDAE6595E37F3A2 /* AuthorizationCode.swift */; };
 		B323251F65F771D0A3E2E05C /* MyAccountUpdateProfileSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD394A69334959993EC911D /* MyAccountUpdateProfileSpec.swift */; };
 		B5C46C7A0B145497D1A06610 /* PARWebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D49A114A2453046747C148 /* PARWebAuth.swift */; };
@@ -553,8 +553,6 @@
 		C1B3B9EE2C24B6D4004A32A4 /* Auth0Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE87491D8A424700EA27DC /* Auth0Authentication.swift */; };
 		C1B3B9EF2C24B6D4004A32A4 /* Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874A1D8A424700EA27DC /* Authentication.swift */; };
 		C1B3B9F02C24B6D4004A32A4 /* AuthenticationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE874B1D8A424700EA27DC /* AuthenticationError.swift */; };
-		FDE4B11CCEDC6F5BFECBD043 /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
-		FFC2F17DEE342FEA32213AA7 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		C1B3B9F12C24B6D4004A32A4 /* PasswordlessType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C354C03276CE1A500ADBC86 /* PasswordlessType.swift */; };
 		C1B3B9F22C24B6D4004A32A4 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
 		C1B3B9F32C24B6D4004A32A4 /* JWKS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552223C8FBA100C89615 /* JWKS.swift */; };
@@ -635,7 +633,6 @@
 		C1B3BA4C2C24BA37004A32A4 /* Mocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552D23C9123000C89615 /* Mocks.swift */; };
 		C1B3BA4D2C24BA37004A32A4 /* Matchers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBBF0371CC964BC0024D2AF /* Matchers.swift */; };
 		C1B3BA4D2C24BA38004A32A5 /* SpyCredentialsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552E23C9123100C89616 /* SpyCredentialsStorage.swift */; };
-		32F15A34365B344F05EAF32B /* CredentialsBackgroundTaskSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */; };
 		C1B3BA4E2C24BA37004A32A4 /* Responses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBBF03A1CC96AA70024D2AF /* Responses.swift */; };
 		C1B3BA4F2C24BA37004A32A4 /* Generators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F552C23C9123000C89615 /* Generators.swift */; };
 		C1B3BA502C24BA37004A32A4 /* Auth0Spec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F93BC0A1CC6B0DE0031519F /* Auth0Spec.swift */; };
@@ -644,6 +641,8 @@
 		C321EB0B6F2750E8314D3AB2 /* PARTransactionSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8DF7D030F62B7A0E523811F /* PARTransactionSpec.swift */; };
 		C323E0033AD1C5B8B5BAB031 /* AuthorizationCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF978746AFDAE6595E37F3A2 /* AuthorizationCode.swift */; };
 		C4307F6799B56BFB576B4F5C /* MyAccountProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D4D07765D770DAA291AE97 /* MyAccountProfile.swift */; };
+		C4B65A21E941E6B75DA3BBDD /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
+		C61CF08519D367DA237EB41C /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
 		C63D026CF427EF70E6C4AEDF /* PARUtilsSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1B213D06A9C36CD799CAF /* PARUtilsSpec.swift */; };
 		C830DE0D42154C24BC85F779 /* Nimble in Frameworks */ = {isa = PBXBuildFile; productRef = 32052A251B7F4E119E59D1AB /* Nimble */; };
 		D0D5B6ADC64B62608E2423A3 /* PasswordPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C042EE2830B50E3F0005CDFF /* PasswordPolicy.swift */; };
@@ -663,71 +662,62 @@
 		D41DED3B2DCA09B200F5B1A4 /* SimpleKeychain.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CD9FC8526FE30EB009C2B27 /* SimpleKeychain.xcframework */; };
 		D41DED3D2DCA09B400F5B1A4 /* JWTDecode.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CD9FC8426FE30EB009C2B27 /* JWTDecode.xcframework */; };
 		D41DED402DCA09B500F5B1A4 /* SimpleKeychain.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CD9FC8526FE30EB009C2B27 /* SimpleKeychain.xcframework */; };
+		D428289A5BA6CCCC6B3FDB59 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
+		D45460D65353B5E6696FA631 /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
+		D454613F35140387A2949158 /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
 		D454629D306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546294306CE4DC002957D8 /* Auth0EmbeddedAuth.swift */; };
 		D454629E306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */; };
-		D4546A02306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D454629F306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546298306CE4DC002957D8 /* EmbeddedAuthError.swift */; };
 		D45462A0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546296306CE4DC002957D8 /* EmbeddedAuth.swift */; };
 		D45462A2306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */; };
 		D45462A3306CE4DC002957D8 /* EmbeddedAuthHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546299306CE4DC002957D8 /* EmbeddedAuthHandlers.swift */; };
-		E03000C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
-		E02300C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
-		E01600C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
-		E00900C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
-		E00200C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
 		D45462A5306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546294306CE4DC002957D8 /* Auth0EmbeddedAuth.swift */; };
 		D45462A6306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */; };
-		D4546A03306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D45462A7306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546298306CE4DC002957D8 /* EmbeddedAuthError.swift */; };
 		D45462A8306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546296306CE4DC002957D8 /* EmbeddedAuth.swift */; };
 		D45462AA306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */; };
 		D45462AB306CE4DC002957D8 /* EmbeddedAuthHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546299306CE4DC002957D8 /* EmbeddedAuthHandlers.swift */; };
-		E03100C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
-		E02400C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
-		E01700C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
-		E01000C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
-		E00300C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
 		D45462AD306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546294306CE4DC002957D8 /* Auth0EmbeddedAuth.swift */; };
 		D45462AE306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */; };
-		D4546A04306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D45462AF306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546298306CE4DC002957D8 /* EmbeddedAuthError.swift */; };
 		D45462B0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546296306CE4DC002957D8 /* EmbeddedAuth.swift */; };
 		D45462B2306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */; };
 		D45462B3306CE4DC002957D8 /* EmbeddedAuthHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546299306CE4DC002957D8 /* EmbeddedAuthHandlers.swift */; };
-		E03200C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
-		E02500C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
-		E01800C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
-		E01100C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
-		E00400C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
 		D45462B5306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546294306CE4DC002957D8 /* Auth0EmbeddedAuth.swift */; };
 		D45462B6306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */; };
-		D4546A05306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D45462B7306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546298306CE4DC002957D8 /* EmbeddedAuthError.swift */; };
 		D45462B8306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546296306CE4DC002957D8 /* EmbeddedAuth.swift */; };
 		D45462BA306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */; };
 		D45462BB306CE4DC002957D8 /* EmbeddedAuthHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546299306CE4DC002957D8 /* EmbeddedAuthHandlers.swift */; };
-		E03300C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
-		E02600C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
-		E01900C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
-		E01200C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
-		E00500C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
 		D45462BD306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546294306CE4DC002957D8 /* Auth0EmbeddedAuth.swift */; };
 		D45462BE306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */; };
-		D4546A06306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D45462BF306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546298306CE4DC002957D8 /* EmbeddedAuthError.swift */; };
 		D45462C0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546296306CE4DC002957D8 /* EmbeddedAuth.swift */; };
 		D45462C2306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */; };
 		D45462C3306CE4DC002957D8 /* EmbeddedAuthHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546299306CE4DC002957D8 /* EmbeddedAuthHandlers.swift */; };
-		E03400C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
-		E02700C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
-		E02000C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
-		E01300C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
-		E00600C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
 		D4546443306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */; };
 		D4546444306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */; };
 		D4546445306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */; };
 		D4546446306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */; };
 		D4546447306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */; };
+		D454688C8FBF0270EA10AB0A /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
+		D45469073F7D51B523BAC17C /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
+		D4546A02306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
+		D4546B02306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546C02306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
+		D4546A03306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
+		D4546B03306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546C03306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
+		D4546A04306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
+		D4546B04306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546C04306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
+		D4546A05306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
+		D4546B05306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546C05306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
+		D4546A06306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
+		D4546B06306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546C06306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
+		D4546EF83C0D6F23B3E8083D /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
 		D46390912F18F29100FD84D7 /* RequestValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46390902F18F28700FD84D7 /* RequestValidator.swift */; };
 		D46390922F18F29100FD84D7 /* RequestValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46390902F18F28700FD84D7 /* RequestValidator.swift */; };
 		D46390932F18F29100FD84D7 /* RequestValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46390902F18F28700FD84D7 /* RequestValidator.swift */; };
@@ -892,7 +882,33 @@
 		D5E9E317273ACCA5000CDB0A /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
 		D5E9E318273ACCA5000CDB0A /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
 		D910B8972D7C4F63D4676047 /* PARUtilsSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1B213D06A9C36CD799CAF /* PARUtilsSpec.swift */; };
+		DD1F2C12B093AA9CEB99E274 /* CredentialsBackgroundTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */; };
 		DEE5110FF766F3FDF875C54C /* MyAccountProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D4D07765D770DAA291AE97 /* MyAccountProfile.swift */; };
+		E00200C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
+		E00300C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
+		E00400C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
+		E00500C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
+		E00600C0FFEE0000000000 /* AuthorizationCodeResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */; };
+		E00900C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
+		E01000C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
+		E01100C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
+		E01200C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
+		E01300C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */; };
+		E01600C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
+		E01700C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
+		E01800C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
+		E01900C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
+		E02000C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */; };
+		E02300C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
+		E02400C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
+		E02500C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
+		E02600C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
+		E02700C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */; };
+		E03000C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
+		E03100C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
+		E03200C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
+		E03300C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
+		E03400C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */; };
 		E7CE49014A6C3988CB568B42 /* PARTransactionSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8DF7D030F62B7A0E523811F /* PARTransactionSpec.swift */; };
 		E9FF2F10E37175EAE2064A8A /* PARUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E8FEDE0DF1C1FFEE83CEA8 /* PARUtils.swift */; };
 		EA0BF9B6212E5929BE8BB0DD /* MyAccountProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D4D07765D770DAA291AE97 /* MyAccountProfile.swift */; };
@@ -901,15 +917,9 @@
 		F3BF86253442D57B0585700C /* PARAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF70536F8CF2AB2248C2312B /* PARAuth.swift */; };
 		F5C23C0A9F20FC4B25879408 /* PARTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF123110E42EC5CBB8BF169 /* PARTransaction.swift */; };
 		FC33B42E05F64A93BA452F93 /* JWT+Header.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB41D6B23D0BBA500074024 /* JWT+Header.swift */; };
+		FDE4B11CCEDC6F5BFECBD043 /* PasskeyVerificationValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */; };
+		FFC2F17DEE342FEA32213AA7 /* PasskeyVerificationMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */; };
 		V17KI34D4PWP799FLD81GPVP /* BiometricPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KDG54I4VDN4TZII38JVUS4AP /* BiometricPolicy.swift */; };
-		D454613F35140387A2949158 /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
-		D4546EF83C0D6F23B3E8083D /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
-		D45469073F7D51B523BAC17C /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
-		D454688C8FBF0270EA10AB0A /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
-		D45460D65353B5E6696FA631 /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
-		A9E0C1A2300000000000A001 /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
-		A9E0C1A2300000000000A002 /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
-		A9E0C1A2300000000000A003 /* ChallengeGeneratorSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F09C6A61D07532B00727E55 /* ChallengeGeneratorSpec.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1118,7 +1128,6 @@
 		5C4F552C23C9123000C89615 /* Generators.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Generators.swift; sourceTree = "<group>"; };
 		5C4F552D23C9123000C89615 /* Mocks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Mocks.swift; sourceTree = "<group>"; };
 		5C4F552E23C9123100C89616 /* SpyCredentialsStorage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SpyCredentialsStorage.swift; sourceTree = "<group>"; };
-		FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CredentialsBackgroundTaskSpec.swift; sourceTree = "<group>"; };
 		5C4F553423C9124200C89615 /* JWKSpec.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = JWKSpec.swift; sourceTree = "<group>"; };
 		5C4F553923C9125600C89615 /* JWTAlgorithmSpec.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = JWTAlgorithmSpec.swift; sourceTree = "<group>"; };
 		5C505FAB2E216672005D0757 /* DPoPError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DPoPError.swift; sourceTree = "<group>"; };
@@ -1218,8 +1227,6 @@
 		5FDE87491D8A424700EA27DC /* Auth0Authentication.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Auth0Authentication.swift; sourceTree = "<group>"; };
 		5FDE874A1D8A424700EA27DC /* Authentication.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Authentication.swift; sourceTree = "<group>"; };
 		5FDE874B1D8A424700EA27DC /* AuthenticationError.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AuthenticationError.swift; sourceTree = "<group>"; };
-		DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyVerificationValidator.swift; sourceTree = "<group>"; };
-		F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyVerificationMethod.swift; sourceTree = "<group>"; };
 		5FDE874E1D8A424700EA27DC /* Credentials.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Credentials.swift; sourceTree = "<group>"; };
 		5FDE874F1D8A424700EA27DC /* AuthenticationHandlers.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AuthenticationHandlers.swift; sourceTree = "<group>"; };
 		5FE2F8A51CCA9C17003628F4 /* CredentialsSpec.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = CredentialsSpec.swift; path = Auth0Tests/CredentialsSpec.swift; sourceTree = SOURCE_ROOT; };
@@ -1233,7 +1240,6 @@
 		62610F6A2EE5B32A006BB7A9 /* SensitiveDataRedactorSpec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveDataRedactorSpec.swift; sourceTree = "<group>"; };
 		6287D5C62EE30033001E1651 /* OSUnifiedLoggingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OSUnifiedLoggingService.swift; sourceTree = "<group>"; };
 		62BD26FF2EEA928F001FC67C /* SynchronizationBarrier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SynchronizationBarrier.swift; sourceTree = "<group>"; };
-		FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialsBackgroundTask.swift; sourceTree = "<group>"; };
 		6FECAF3D6E11A7CE7C9C2B52 /* UpdateUserProfileRequest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UpdateUserProfileRequest.swift; sourceTree = "<group>"; };
 		78D49A114A2453046747C148 /* PARWebAuth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARWebAuth.swift; path = Auth0/PARWebAuth.swift; sourceTree = SOURCE_ROOT; };
 		80D4D07765D770DAA291AE97 /* MyAccountProfile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MyAccountProfile.swift; sourceTree = "<group>"; };
@@ -1255,19 +1261,17 @@
 		C1B3B9C72C24B39E004A32A4 /* Auth0Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Auth0Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CCD394A69334959993EC911D /* MyAccountUpdateProfileSpec.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MyAccountUpdateProfileSpec.swift; sourceTree = "<group>"; };
 		D40B77232F5AA7A6000F5F90 /* TokenRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenRequest.swift; sourceTree = "<group>"; };
+		D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthState.swift; sourceTree = "<group>"; };
 		D4546294306CE4DC002957D8 /* Auth0EmbeddedAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Auth0EmbeddedAuth.swift; sourceTree = "<group>"; };
 		D4546296306CE4DC002957D8 /* EmbeddedAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuth.swift; sourceTree = "<group>"; };
 		D4546298306CE4DC002957D8 /* EmbeddedAuthError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthError.swift; sourceTree = "<group>"; };
 		D4546299306CE4DC002957D8 /* EmbeddedAuthHandlers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthHandlers.swift; sourceTree = "<group>"; };
-		E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Passkey.swift"; sourceTree = "<group>"; };
-		E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+LocalFailures.swift"; sourceTree = "<group>"; };
-		E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Session.swift"; sourceTree = "<group>"; };
-		E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Requests.swift"; sourceTree = "<group>"; };
-		E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AuthorizationCodeResponse.swift"; sourceTree = "<group>"; };
 		D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthNextAction.swift; sourceTree = "<group>"; };
-		D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthPasskey.swift; sourceTree = "<group>"; };
 		D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthSessionValidator.swift; sourceTree = "<group>"; };
 		D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthErrorReason.swift; sourceTree = "<group>"; };
+		D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthPasskey.swift; sourceTree = "<group>"; };
+		D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthTotpUri.swift; sourceTree = "<group>"; };
+		D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EmbeddedAuthNextAction+Description.swift"; sourceTree = "<group>"; };
 		D46390902F18F28700FD84D7 /* RequestValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestValidator.swift; sourceTree = "<group>"; };
 		D46D5E032F62B934001ECC7B /* TokenRequestable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenRequestable.swift; sourceTree = "<group>"; };
 		D4919A752F55A3BD007EA4B0 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1302,35 +1306,43 @@
 		D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeGenerator.swift; sourceTree = "<group>"; };
 		D8DF7D030F62B7A0E523811F /* PARTransactionSpec.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARTransactionSpec.swift; path = Auth0Tests/PARTransactionSpec.swift; sourceTree = SOURCE_ROOT; };
 		DED1B213D06A9C36CD799CAF /* PARUtilsSpec.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARUtilsSpec.swift; path = Auth0Tests/PARUtilsSpec.swift; sourceTree = SOURCE_ROOT; };
+		DF3C9D42C16D88EA09E52F96 /* PasskeyVerificationValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyVerificationValidator.swift; sourceTree = "<group>"; };
 		DF969CC1E399664370292851 /* GetUserProfileOptions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GetUserProfileOptions.swift; sourceTree = "<group>"; };
+		E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthorizationCodeResponse.swift; sourceTree = "<group>"; };
+		E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Requests.swift"; sourceTree = "<group>"; };
+		E01500C0FFEE0000000000 /* Auth0EmbeddedAuth+Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Session.swift"; sourceTree = "<group>"; };
+		E02200C0FFEE0000000000 /* Auth0EmbeddedAuth+LocalFailures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+LocalFailures.swift"; sourceTree = "<group>"; };
+		E02900C0FFEE0000000000 /* Auth0EmbeddedAuth+Passkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Passkey.swift"; sourceTree = "<group>"; };
 		EF70536F8CF2AB2248C2312B /* PARAuth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARAuth.swift; path = Auth0/PARAuth.swift; sourceTree = SOURCE_ROOT; };
+		F4F6DC41338FAFA48EB49CB8 /* PasskeyVerificationMethod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyVerificationMethod.swift; sourceTree = "<group>"; };
+		FA3DF40EA9AAC8E501EDC92C /* CredentialsBackgroundTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialsBackgroundTask.swift; sourceTree = "<group>"; };
+		FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CredentialsBackgroundTaskSpec.swift; sourceTree = "<group>"; };
 		KDG54I4VDN4TZII38JVUS4AP /* BiometricPolicy.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BiometricPolicy.swift; sourceTree = "<group>"; };
-		D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthState.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		D424EDA62F1668C200052186 /* Exceptions for "App" folder in "OAuth2Mac" target */ = {
+		D424EDA62F1668C200052186 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = 5B7EE47820FCA0A100367724 /* OAuth2Mac */;
 		};
-		D424EDA72F1668C800052186 /* Exceptions for "App" folder in "OAuth2Vision" target */ = {
+		D424EDA72F1668C800052186 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = C1B3B9A72C24B297004A32A4 /* OAuth2Vision */;
 		};
-		D424EDA82F1668CB00052186 /* Exceptions for "App" folder in "OAuth2TV" target */ = {
+		D424EDA82F1668CB00052186 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = 5B7EE45720FC9F3200367724 /* OAuth2TV */;
 		};
-		D4ABFE5E2F0FA132000C828C /* Exceptions for "App" folder in "OAuth2" target */ = {
+		D4ABFE5E2F0FA132000C828C /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -1340,65 +1352,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		D424EBAA2F15D6A500052186 /* MFA */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = MFA;
-			sourceTree = "<group>";
-		};
-		D4919A702F55A38C007EA4B0 /* AppTests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = AppTests;
-			sourceTree = "<group>";
-		};
-		D4919A762F55A3BD007EA4B0 /* AppTests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = AppTests;
-			sourceTree = "<group>";
-		};
-		D49F32B230888C200088824C /* EmbeddedAuth */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = EmbeddedAuth;
-			sourceTree = "<group>";
-		};
-		D4ABFCF72F0F8D78000C828C /* App */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				D4ABFE5E2F0FA132000C828C /* Exceptions for "App" folder in "OAuth2" target */,
-				D424EDA82F1668CB00052186 /* Exceptions for "App" folder in "OAuth2TV" target */,
-				D424EDA62F1668C200052186 /* Exceptions for "App" folder in "OAuth2Mac" target */,
-				D424EDA72F1668C800052186 /* Exceptions for "App" folder in "OAuth2Vision" target */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = App;
-			sourceTree = "<group>";
-		};
+		D424EBAA2F15D6A500052186 /* MFA */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MFA; sourceTree = "<group>"; };
+		D4919A702F55A38C007EA4B0 /* AppTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = AppTests; sourceTree = "<group>"; };
+		D4919A762F55A3BD007EA4B0 /* AppTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = AppTests; sourceTree = "<group>"; };
+		D49F32B230888C200088824C /* EmbeddedAuth */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = EmbeddedAuth; sourceTree = "<group>"; };
+		D4ABFCF72F0F8D78000C828C /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (D4ABFE5E2F0FA132000C828C /* PBXFileSystemSynchronizedBuildFileExceptionSet */, D424EDA82F1668CB00052186 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, D424EDA62F1668C200052186 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, D424EDA72F1668C800052186 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = App; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2006,7 +1964,6 @@
 				DF969CC1E399664370292851 /* GetUserProfileOptions.swift */,
 				6FECAF3D6E11A7CE7C9C2B52 /* UpdateUserProfileRequest.swift */,
 			);
-			name = Profile;
 			path = Profile;
 			sourceTree = "<group>";
 		};
@@ -2016,7 +1973,6 @@
 				41A6BB95FF12397D7A0BB3EE /* MyAccountProfileSpec.swift */,
 				CCD394A69334959993EC911D /* MyAccountUpdateProfileSpec.swift */,
 			);
-			name = Profile;
 			path = Profile;
 			sourceTree = "<group>";
 		};
@@ -2052,8 +2008,10 @@
 				E00800C0FFEE0000000000 /* Auth0EmbeddedAuth+Requests.swift */,
 				E00100C0FFEE0000000000 /* AuthorizationCodeResponse.swift */,
 				D454629A306CE4DC002957D8 /* EmbeddedAuthNextAction.swift */,
+				D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */,
 				D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */,
 				D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */,
+				D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */,
 			);
 			path = EmbeddedAuth;
 			sourceTree = "<group>";
@@ -2867,6 +2825,8 @@
 				D45462AD306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */,
 				D45462AE306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A04306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
+				D4546B04306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546C04306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462AF306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462B0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
 				D45462B2306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */,
@@ -2999,6 +2959,8 @@
 				D45462A5306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */,
 				D45462A6306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A03306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
+				D4546B03306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546C03306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462A7306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462A8306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
 				D45462AA306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */,
@@ -3348,6 +3310,8 @@
 				D45462B5306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */,
 				D45462B6306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A05306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
+				D4546B05306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546C05306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462B7306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462B8306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
 				D45462BA306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */,
@@ -3465,6 +3429,8 @@
 				D45462BD306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */,
 				D45462BE306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A06306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
+				D4546B06306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546C06306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462BF306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462C0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
 				D45462C2306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */,
@@ -3674,6 +3640,8 @@
 				D454629D306CE4DC002957D8 /* Auth0EmbeddedAuth.swift in Sources */,
 				D454629E306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A02306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
+				D4546B02306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546C02306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D454629F306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462A0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
 				D45462A2306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift in Sources */,

@@ -3,7 +3,8 @@ import Foundation
 @testable import Auth0
 
 private let totpSecret = "SHARED-TOTP-SECRET"
-private let totpUri = "otpauth://totp/Auth0:alice@example.com?secret=\(totpSecret)&issuer=Auth0"
+private let totpUri = "otpauth://totp/Fabrikam:alice@example.com?secret=\(totpSecret)&issuer=Fabrikam"
+private let totpValues = TotpUri(uri: totpUri, secret: totpSecret, issuer: "Fabrikam", accountName: "alice@example.com")
 
 /// Every way a next action reaches text without a debugger: `String(describing:)`, interpolation, `print`,
 /// `String(reflecting:)` and `debugPrint`.
@@ -24,18 +25,43 @@ private func base64URL(_ text: String) -> String {
 
 @Suite struct EmbeddedAuthNextActionDescriptionTests {
 
-    @Test func confirmTotpHidesTheUriAndTheSecret() {
-        for text in renderings(of: NextAction.confirmTotp(uri: totpUri, secret: totpSecret)) {
+    @Test func confirmTotpHidesEveryValueOfTheTotpUri() {
+        for text in renderings(of: NextAction.confirmTotp(totp: totpValues)) {
             #expect(!text.contains(totpSecret))
             #expect(!text.contains("otpauth"))
+            #expect(!text.contains("Fabrikam"))
+            #expect(!text.contains("alice@example.com"))
             #expect(text.contains("confirmTotp"))
             #expect(text.contains("<REDACTED>"))
         }
     }
 
-    @Test func confirmTotpWithoutASecretPrintsNilForIt() {
-        let text = String(describing: NextAction.confirmTotp(uri: "otpauth://totp/Auth0:alice?issuer=Auth0", secret: nil))
-        #expect(text == "confirmTotp(uri: <REDACTED>, secret: nil)")
+    @Test func confirmTotpPrintsNilForTheValuesItDoesNotHave() {
+        let totp = TotpUri(uri: "otpauth://totp/Fabrikam:alice", secret: nil, issuer: nil, accountName: nil)
+        let text = String(describing: NextAction.confirmTotp(totp: totp))
+        #expect(text == "confirmTotp(totp: \(String(reflecting: TotpUri.self))(uri: <REDACTED>, secret: nil, issuer: nil, accountName: nil))")
+    }
+
+    @Test func aTotpUriHidesAllItsValues() {
+        for text in renderings(of: totpValues) {
+            #expect(!text.contains(totpSecret))
+            #expect(!text.contains("otpauth"))
+            #expect(!text.contains("Fabrikam"))
+            #expect(!text.contains("alice@example.com"))
+            #expect(text.contains("TotpUri"))
+            #expect(text.contains("<REDACTED>"))
+        }
+    }
+
+    @Test func aTotpUriPrintsWhichValuesItHas() {
+        let allValues = "uri: <REDACTED>, secret: <REDACTED>, issuer: <REDACTED>, accountName: <REDACTED>"
+        #expect(totpValues.description == "TotpUri(\(allValues))")
+        #expect(String(describing: totpValues) == "TotpUri(\(allValues))")
+        // As Swift prints a struct for debugging, with the module in front of the type.
+        #expect(totpValues.debugDescription == "\(String(reflecting: TotpUri.self))(\(allValues))")
+        #expect(String(reflecting: totpValues) == "\(String(reflecting: TotpUri.self))(\(allValues))")
+        let onlyTheUri = TotpUri(uri: totpUri, secret: nil, issuer: nil, accountName: nil)
+        #expect(onlyTheUri.description == "TotpUri(uri: <REDACTED>, secret: nil, issuer: nil, accountName: nil)")
     }
 
     @Test func verifyOobHidesTheEnrollmentUriAndKeepsTheInterval() {
@@ -115,8 +141,10 @@ private func base64URL(_ text: String) -> String {
         #expect(String(describing: NextAction.challengePush(index: 2, name: "Diego iPhone")).contains("Diego iPhone"))
         #expect(String(describing: NextAction.verifyOTP(channel: .sms, identifier: "+1*****123")).contains("sms"))
         #expect(String(describing: NextAction.enrollPhone(deliveryMethods: [.voice])).contains("voice"))
-        #expect(String(describing: NextAction.enrollPush(appleAppLink: "https://apps.apple.com/app/guardian", googleAppLink: nil))
-            .contains("https://apps.apple.com/app/guardian"))
+        let enrollPush = String(describing: NextAction.enrollPush(appleAppLink: "https://apps.apple.com/app/guardian",
+                                                                  googleAppLink: nil, appName: "Auth0 Guardian"))
+        #expect(enrollPush.contains("https://apps.apple.com/app/guardian"))
+        #expect(enrollPush.contains("Auth0 Guardian"))
         #expect(String(describing: NextAction.unknown(rawAction: "action:future:v1")).contains("action:future:v1"))
     }
 
@@ -133,21 +161,61 @@ private func base64URL(_ text: String) -> String {
 
     @Test func anErrorReasonPrintsItsNextActionsWithoutSecrets() {
         let reason = EmbeddedAuthErrorReason.insufficientAuthorization(reason: .none, nextActions: [
-            .confirmTotp(uri: totpUri, secret: totpSecret),
+            .confirmTotp(totp: totpValues),
             .confirmRecoveryCode(newCode: "NEW-RECOVERY-CODE"),
             .verifyOob(pollInMs: 2000, uri: "otpauth://guardian?enrollment_tx_id=PUSH-ENROLLMENT-SECRET")
         ])
         for text in renderings(of: reason) {
             #expect(!text.contains(totpSecret))
+            #expect(!text.contains("alice@example.com"))
             #expect(!text.contains("NEW-RECOVERY-CODE"))
             #expect(!text.contains("PUSH-ENROLLMENT-SECRET"))
             #expect(text.contains("insufficientAuthorization"))
+            // The actions are still listed, with their secrets hidden: all three print `<REDACTED>`.
+            #expect(text.contains("confirmTotp"))
+            #expect(text.contains("confirmRecoveryCode"))
+            #expect(text.contains("verifyOob"))
+            #expect(text.components(separatedBy: "<REDACTED>").count - 1 >= 3)
+        }
+    }
+
+    @Test func anErrorPrintsWithoutTheSecretsOfItsResponse() {
+        let error = EmbeddedAuthError(info: [
+            "error": "insufficient_authorization",
+            "error_description": "invalid_code",
+            "auth_session": "SESSION-SECRET",
+            "next": [
+                ["action": "action:confirm:totp:v1", "uri": totpUri],
+                ["action": "action:confirm:recovery-code:v1", "new_code": "NEW-RECOVERY-CODE"],
+                ["action": "action:verify:oob:v1", "poll_in_ms": 2000, "uri": "otpauth://guardian?enrollment_tx_id=PUSH-ENROLLMENT-SECRET"]
+            ]
+        ], statusCode: 403)
+        // The raw response keeps the secrets, so their absence from the text of the error means something.
+        #expect(String(describing: error.info).contains("PUSH-ENROLLMENT-SECRET"))
+
+        for text in renderings(of: error) + [error.debugDescription, error.localizedDescription] {
+            #expect(!text.contains("SESSION-SECRET"))
+            #expect(!text.contains(totpSecret))
+            #expect(!text.contains("alice@example.com"))
+            #expect(!text.contains("NEW-RECOVERY-CODE"))
+            #expect(!text.contains("PUSH-ENROLLMENT-SECRET"))
+            #expect(text.contains("insufficient_authorization"))
         }
     }
 
     @Test func hidingTheSecretsDoesNotChangeEquality() {
-        #expect(NextAction.confirmTotp(uri: "a", secret: nil) == .confirmTotp(uri: "a", secret: nil))
-        #expect(NextAction.confirmTotp(uri: "a", secret: nil) != .confirmTotp(uri: "b", secret: nil))
+        let base = TotpUri(uri: "a", secret: nil, issuer: nil, accountName: nil)
+        #expect(NextAction.confirmTotp(totp: base) == .confirmTotp(totp: TotpUri(uri: "a", secret: nil, issuer: nil, accountName: nil)))
+        #expect(NextAction.confirmTotp(totp: base) != .confirmTotp(totp: TotpUri(uri: "b", secret: nil, issuer: nil, accountName: nil)))
         #expect(NextAction.confirmRecoveryCode(newCode: "one") != .confirmRecoveryCode(newCode: "two"))
+    }
+
+    @Test func everyValueOfATotpUriTakesPartInItsEquality() {
+        let base = TotpUri(uri: "a", secret: nil, issuer: nil, accountName: nil)
+        #expect(base == TotpUri(uri: "a", secret: nil, issuer: nil, accountName: nil))
+        #expect(base != TotpUri(uri: "b", secret: nil, issuer: nil, accountName: nil))
+        #expect(base != TotpUri(uri: "a", secret: "s", issuer: nil, accountName: nil))
+        #expect(base != TotpUri(uri: "a", secret: nil, issuer: "i", accountName: nil))
+        #expect(base != TotpUri(uri: "a", secret: nil, issuer: nil, accountName: "n"))
     }
 }

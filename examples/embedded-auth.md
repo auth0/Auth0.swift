@@ -198,7 +198,7 @@ Each `EmbeddedAuth` function is the answer to one entry of `nextActions`. Call i
 | `signup()` | `.signup` | Continues: the registration steps | [Sign up](#sign-up) |
 | `confirmSignup(password:)` | `.confirmSignup` | Returns `Credentials` | [Sign up with a password](#sign-up-with-a-password) |
 | `confirmSignup(passkey:)` | `.confirmSignup` with a `passkey` offer | Returns `Credentials` | [Sign up with a passkey](#sign-up-with-a-passkey) |
-| `enrollTotp()` | `.enrollTotp` | Continues: `.confirmTotp(uri:secret:)` | [MFA enrollment](#mfa-enrollment) |
+| `enrollTotp()` | `.enrollTotp` | Continues: `.confirmTotp(totp:)` | [MFA enrollment](#mfa-enrollment) |
 | `confirmTotp(_:)` | `.confirmTotp` | Returns `Credentials`, or continues with `.enrollRecoveryCode` | [MFA enrollment](#mfa-enrollment) |
 | `enrollPhone(_:deliveryMethod:)` | `.enrollPhone` | Continues: `.verifyOTP`, confirmed with `verifyOtp(_:type:)` | [MFA enrollment](#mfa-enrollment) |
 | `enrollPush()` | `.enrollPush` | Continues: `.verifyOob(pollInMs:uri:)` with the enrollment `uri` | [MFA enrollment](#mfa-enrollment) |
@@ -1062,9 +1062,9 @@ Some tenants require every user to sign in with a second factor, such as an auth
 
 | Factor | Start | Show | Confirm |
 |---|---|---|---|
-| Authenticator app | `enrollTotp()` | `.confirmTotp(uri:secret:)`: `uri` as a QR code, or `secret` for manual entry | `confirmTotp(_:)` |
+| Authenticator app | `enrollTotp()` | `.confirmTotp(totp:)`: `totp.uri` as a QR code, or `totp.secret` for manual entry, and `totp.issuer` and `totp.accountName` to label the screen | `confirmTotp(_:)` |
 | Phone | `enrollPhone(_:deliveryMethod:)`: the server sends a code | `.verifyOTP`, with the masked number | `verifyOtp(_:type:)` with `.oob` |
-| Push | `enrollPush()` | `.verifyOob(pollInMs:uri:)`: `uri` as a QR code for the push app, and the store links of `.enrollPush(appleAppLink:googleAppLink:)` | `verifyOob()`, polled every `pollInMs` |
+| Push | `enrollPush()` | `.verifyOob(pollInMs:uri:)`: `uri` as a QR code for the push app, and the name and the store links of the app from `.enrollPush(appleAppLink:googleAppLink:appName:)` | `verifyOob()`, polled every `pollInMs` |
 | Recovery code | `enrollRecoveryCode()` | `.confirmRecoveryCode(newCode:)` | `confirmRecoveryCode()` |
 
 ```swift
@@ -1086,8 +1086,9 @@ func enrollSecondFactor(_ actions: [NextAction]) async throws -> Credentials {
         let next = try await nextActions { try await client.enrollTotp().start() }
         return try await enrollSecondFactor(next)
 
-    case .confirmTotp(let uri, let secret):
-        // Show uri as a QR code, and secret (when it isn't nil) for manual entry.
+    case .confirmTotp:
+        // Show the uri of its TotpUri as a QR code, and its secret (when it isn't nil) for manual entry. Label the screen
+        // with its issuer and accountName (when they aren't nil), so the user knows what they are setting up.
         let code = // … collect the code the authenticator app shows, with the digits 0 to 9 only …
         return try await confirmingEnrollment { try await client.confirmTotp(code).start() }
 
@@ -1115,28 +1116,29 @@ func enrollSecondFactor(_ actions: [NextAction]) async throws -> Credentials {
         }
         throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
 
-    case .verifyOTP(let channel, let sentTo):
-        // The code the server sent to the phone, shown as sentTo (a masked number).
+    case .verifyOTP(let channel, _):
+        // The code the server sent to the phone. Show the masked number (the identifier of this entry) it went to.
         let code = // … collect the code, with the digits 0 to 9 only …
         return try await confirmingEnrollment {
             try await client.verifyOtp(code, type: channel == .totp ? .totp : .oob).start()
         }
 
-    case .enrollPush(let appleAppLink, let googleAppLink):
-        // The push app is usually on another device. Show the store link for that device, or both.
+    case .enrollPush:
+        // The push app is usually on another device. Tell the user which app to install (its appName, when it isn't nil),
+        // with the store link for that device, or both (its appleAppLink and googleAppLink, when they aren't nil).
         let next = try await nextActions { try await client.enrollPush().start() }
         return try await enrollSecondFactor(next)
 
-    case .verifyOob(let pollInMs, let uri):
-        // While a push is being enrolled, uri is set: show it as a QR code for the push app to scan.
+    case .verifyOob(let pollInMs, _):
+        // While a push is being enrolled, its uri is set: show it as a QR code for the push app to scan.
         return try await confirmingEnrollment { try await pollForPushApproval(pollInMs: pollInMs) }
 
     case .enrollRecoveryCode:
         let next = try await nextActions { try await client.enrollRecoveryCode().start() }
         return try await enrollSecondFactor(next)
 
-    case .confirmRecoveryCode(let newCode):
-        // Show newCode and wait until the user says they have recorded it.
+    case .confirmRecoveryCode:
+        // Show its newCode and wait until the user says they have recorded it.
         return try await client.confirmRecoveryCode().start()
 
     default:
@@ -1151,18 +1153,23 @@ func confirmingEnrollment(_ step: () async throws -> Credentials) async throws -
         return try await step()
     } catch let error as EmbeddedAuthError {
         guard case .insufficientAuthorization(_, let next) = error.reason else { throw error }
+        // After a wrong code the reason is .invalidCode and the same confirmation is offered again: tell the user the
+        // code was wrong here, for example "Wrong code, try again", before the step is shown once more. After an expired
+        // push QR code it is .enrollmentExpired and the enroll actions are offered again: tell the user it expired.
         return try await enrollSecondFactor(next)
     }
 }
 ```
 
 > [!NOTE]
-> - The `secret` of `.confirmTotp(uri:secret:)` is read from its `uri`, so it is `nil` when the `uri` has none.
+> - The `secret`, `issuer` and `accountName` of the `TotpUri` in `.confirmTotp(totp:)` are read from its `uri`, so each is `nil` when the `uri` doesn't carry it. The `issuer` is the `issuer` item of the `uri`, or else the part of its label before the first `:`. The `accountName` is the part of the label after the first `:`, or the whole label when it has no `:`. Both are decoded and trimmed, for display.
+> - `.enrollPush(appleAppLink:googleAppLink:appName:)` has the store links and the name of the push app (Auth0 Guardian, or the custom app the tenant configured), so the screen can tell the user which app to install. Each can be `nil`, and the name is text the tenant sets: show it as plain text.
 > - `.verifyOob(pollInMs:uri:)` has a `uri` only while a push is being enrolled, on every poll answer. A push challenge never has one. Polling works as for a challenge: wait `pollInMs` between calls, and stop on `Credentials`, a new `nextActions` or a terminal error.
-> - The TOTP `uri` and `secret`, the push `uri` and the recovery `newCode` are secrets. The SDK redacts them from its request and response logs, and a `NextAction`, or an error reason that holds one, prints without them with `print`, string interpolation or `debugPrint`. `dump(_:)` and the debugger still show the stored values, and so does the error's `info`, which holds the raw response. Don't log those yourself, and don't keep the secrets longer than the screen that shows them.
+> - The TOTP `uri` and `secret`, the push `uri` and the recovery `newCode` are secrets, and the TOTP `accountName` is usually the user's email address. The SDK redacts them from its request and response logs, and a `NextAction`, or an error reason that holds one, prints without them with `print`, string interpolation or `debugPrint`, as does a `TotpUri` on its own. `dump(_:)` and the debugger still show the stored values, and so does the error's `info`, which holds the raw response. Don't log those yourself, and don't keep the secrets longer than the screen that shows them.
 > - A wrong code fails with `.insufficientAuthorization(.invalidCode, nextActions)` and the confirming step is offered again. A rejected phone number fails with `.invalidPhone`, and reaching the limit of messages with `.tooManyRequests`. The SDK checks nothing locally: the server decides whether a code, a number or a delivery method is valid.
 > - Pass the digits 0 to 9 only. A code with a space, a letter or a digit of another script, an empty code or an empty phone number is a malformed request, which comes back as `.invalidRequest` and ends the flow. Strip the spaces some authenticator apps show in a code, and disable the submit button while a field is empty.
 > - The five enrollment capabilities are in `EmbeddedCapability.all`. To offer only some factors, pass the capabilities without the others to `authorize(connection:capabilities:scope:audience:)`, for example `EmbeddedCapability.all.filter { $0 != .enrollPhone && $0 != .enrollPush }` to offer only the authenticator app. A user who has to enroll but has no factor on offer fails with `.noEligibleFactors`, and a user who has reached the limit of factors with `.tooManyAuthenticators`: start over with `authorize()`.
+> - A push QR code that expired, or an enrollment that was replaced or no longer exists, fails the poll of `verifyOob()` with `.insufficientAuthorization(.enrollmentExpired, nextActions)`, and `nextActions` offers the enroll actions again. This is not `.challengeExpired`, which ends the flow for a push challenge. Tell the user the QR code expired, and call `enrollPush()` for a new one.
 > - If a step fails with `.network`, the session is kept and the same step can be called again.
 
 #### Error handling during the flow
@@ -1181,6 +1188,10 @@ do {
         break
     case .tooManyWrongOtpAttempts:
         // Too many wrong attempts — start over with authorize().
+        break
+    case .tooManyResendAttempts:
+        // Too many codes were sent to this identifier — the flow has ended. Ask the user to wait, then start over with
+        // authorize().
         break
     case .authorizationRejected:
         // Push notification was denied — start over with authorize().
@@ -1243,6 +1254,7 @@ do {
 | `invalid_password` | `.invalidPassword` | The password does not meet the connection's password policy. | Show the hints again, ask for another password and call `confirmSignup(password:)` again. |
 | `invalid_phone` | `.invalidPhone` | The phone number passed to `enrollPhone(_:deliveryMethod:)` was rejected. | Ask for another number and call `enrollPhone(_:deliveryMethod:)` again. |
 | `too_many_requests` | `.tooManyRequests` | The user or the tenant reached the limit of messages the server sends to enroll a phone. | Ask the user to wait before calling `enrollPhone(_:deliveryMethod:)` again. |
+| `enrollment_expired` | `.enrollmentExpired` | While a push is being enrolled, the QR code expired, or the enrollment was replaced or no longer exists. | Tell the user, and call `enrollPush()` for a new QR code: `nextActions` offers the enroll actions again. |
 
 ```swift
 guard case .insufficientAuthorization(let subReason, let nextActions) = error.reason else {
@@ -1269,6 +1281,9 @@ case .passwordRequired, .passwordNotAccepted, .invalidPassword:
     break
 case .invalidPhone, .tooManyRequests:
     // Only returned by enrollPhone(_:deliveryMethod:) — see "MFA enrollment".
+    break
+case .enrollmentExpired:
+    // Only returned while polling verifyOob() for a push enrollment — see "MFA enrollment".
     break
 case .none:
     // A plain continuation — present nextActions.first.

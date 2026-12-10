@@ -162,6 +162,10 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     /// ``Credentials`` (approved), fails with the next steps in `nextActions`, or throws a terminal error (rejected or
     /// expired). After a push enrollment, the next step can be ``NextAction/enrollRecoveryCode``.
     ///
+    /// While a push is being enrolled, a QR code that expired, or an enrollment that was replaced or no longer exists,
+    /// isn't a terminal error: it fails with ``EmbeddedAuthErrorReason/InsufficientAuthorization/enrollmentExpired`` and
+    /// the enroll actions in `nextActions`. Call ``enrollPush()`` again for a new QR code.
+    ///
     /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
     ///
     /// Requires an active session.
@@ -216,15 +220,16 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     /// Starts setting up an authenticator app as a second factor.
     ///
     /// Call this when ``NextAction/enrollTotp`` is among the `nextActions`. The request always fails with
-    /// ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and ``NextAction/confirmTotp(uri:secret:)``
-    /// in `nextActions`. Show its `uri` as a QR code, or its `secret` for manual entry, then call ``confirmTotp(_:)``.
+    /// ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and ``NextAction/confirmTotp(totp:)``
+    /// in `nextActions`. Show its ``TotpUri/uri`` as a QR code, or its ``TotpUri/secret`` for manual entry, then call
+    /// ``confirmTotp(_:)``.
     ///
     /// Requires an active session.
     func enrollTotp() -> Request<Void, EmbeddedAuthError>
 
     /// Submits the code shown by the authenticator app to finish enrolling it.
     ///
-    /// Call this when ``NextAction/confirmTotp(uri:secret:)`` is among the `nextActions`.
+    /// Call this when ``NextAction/confirmTotp(totp:)`` is among the `nextActions`.
     ///
     /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
     /// If the server also asks for a recovery code, the request instead fails with
@@ -258,10 +263,11 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
 
     /// Starts setting up push notifications as a second factor.
     ///
-    /// Call this when ``NextAction/enrollPush(appleAppLink:googleAppLink:)`` is among the `nextActions`. The request
+    /// Call this when ``NextAction/enrollPush(appleAppLink:googleAppLink:appName:)`` is among the `nextActions`. The request
     /// always fails with ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and
     /// ``NextAction/verifyOob(pollInMs:uri:)`` in `nextActions`. Show its `uri` as a QR code for the push app, then
-    /// poll ``verifyOob()``.
+    /// poll ``verifyOob()``. If the QR code expires first, the poll fails with
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/enrollmentExpired``: call this again for a new one.
     ///
     /// Requires an active session.
     func enrollPush() -> Request<Void, EmbeddedAuthError>
