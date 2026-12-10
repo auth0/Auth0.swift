@@ -81,7 +81,7 @@ jobs:
       # Pull the release notes from the body of the PR on the release/ branch.
       - name: Get release notes
         id: get_release_notes
-        uses: ./.github/actions/get-release-notes
+        uses: auth0/sdk-actions/common/get-release-notes@0a700ad53db5b362d58f547c7a73127e7ad85090 # v0.2.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: ${{ steps.get_version.outputs.version }}
@@ -94,7 +94,7 @@ jobs:
 
       # Create the GitHub Release from the pushed tag.
       - name: Create GitHub Release
-        uses: ./.github/actions/release-create
+        uses: auth0/sdk-actions/common/release-create@0a700ad53db5b362d58f547c7a73127e7ad85090 # v0.2.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           name: ${{ steps.get_version.outputs.version }}
