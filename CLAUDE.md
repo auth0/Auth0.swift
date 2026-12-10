@@ -48,6 +48,7 @@ Auth0.swift/
 ### ✅ Always Do
 
 - Write or update tests in `Auth0Tests/` for every new or changed behavior.
+- Write every **new** test file with Swift Testing (`import Testing`, `@Suite` / `@Test` / `#expect`), named `<Subject>Tests.swift`. Don't create new `QuickSpec` files. Only edit an existing Quick/Nimble spec when you're changing the behavior it already covers.
 - Make surgical changes — touch only what the request requires; don't refactor or reformat adjacent code that isn't broken.
 - Add DocC comments (`/// ...`) to all `public` types, methods, and properties.
 - Gate WebAuth and Passkeys code with `#if WEB_AUTH_PLATFORM` / `#if PASSKEYS_PLATFORM`.
@@ -55,7 +56,7 @@ Auth0.swift/
 - Treat `Auth0/Version.swift` as the version source of truth.
 - Follow the existing error hierarchy — use or extend typed error structs (`AuthenticationError`, `WebAuthError`, etc.).
 - Run `swiftlint lint` and resolve all warnings before submitting.
-- Use `StubURLProtocol` / `NetworkStub` for all network interactions in tests.
+- Stub all network interactions in tests: `StubURLProtocol` / `NetworkStub` in Quick specs, a `URLProtocol` mock on an ephemeral `URLSession` in Swift Testing suites (see `Auth0Tests/MFA/MockURLProtocol.swift`).
 - Update `README.md` and the relevant files under `examples/` in the same PR when changing the public API, configuration options, or supported integration patterns; for a new integration pattern, also link the new example from the `EXAMPLES.md` index.
 - When adding a **new outbound request path to Auth0**, route it through the existing `Auth0/Auth0ClientInfo.swift` mechanism so it carries the `Auth0-Client` header — don't hand-roll a separate client — and preserve the `tracking(enabled:)` opt-out.
 
@@ -108,7 +109,7 @@ See [references/commands.md](references/commands.md) for the full command refere
 
 ## Testing
 
-- **Framework:** Quick 7.0+ (BDD) + Nimble 13.0+ (assertions)
+- **Framework:** Swift Testing for all new tests. Existing specs use Quick 7.0+ (BDD) + Nimble 13.0+ (assertions).
 - **Test Location:** `Auth0Tests/`
 - The default `swift test` suite is unit-only — `StubURLProtocol` intercepts all network calls, no credentials required.
 
