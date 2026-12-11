@@ -181,12 +181,14 @@ public enum EmbeddedAuthErrorReason: Sendable {
         ///
         /// A pre-user-registration Action did not accept what the user entered. Read
         /// ``EmbeddedAuthError/customErrorMessage``, let the user fix the input and call
-        /// ``EmbeddedAuth/confirmSignup(password:customFields:)`` again.
+        /// ``EmbeddedAuth/confirmSignup(password:customFields:)`` again, or `confirmSignup(passkey:customFields:)` with a new
+        /// passkey after a passkey sign-up.
         case validationError
 
         /// The custom fields of the sign-up are over a limit of the server.
         ///
-        /// Call ``EmbeddedAuth/confirmSignup(password:customFields:)`` again with fewer or shorter fields.
+        /// Call ``EmbeddedAuth/confirmSignup(password:customFields:)`` again with fewer or shorter fields, or
+        /// `confirmSignup(passkey:customFields:)` with a new passkey after a passkey sign-up.
         case customFieldsMaxSizeExceeded
 
         /// The sign-up password appears in a data breach, and the flow stays open.
@@ -209,8 +211,8 @@ public enum EmbeddedAuthErrorReason: Sendable {
         ///
         /// Remove the rejected passkey from the device. Create a new passkey to retry with `confirmSignup(passkey:)` only
         /// when `nextActions` has ``NextAction/confirmSignup(password:passkey:)`` with a `passkey` offer, which carries
-        /// the new challenge. Otherwise, or to skip the passkey, call ``EmbeddedAuth/confirmSignup(password:)`` to sign
-        /// up with a password or, when none is required, without one.
+        /// the options to create it from. Otherwise, or to skip the passkey, call
+        /// ``EmbeddedAuth/confirmSignup(password:)`` to sign up with a password or, when none is required, without one.
         ///
         /// This case only exists where passkeys are supported: iOS, macOS, Mac Catalyst and visionOS.
         case passkeyRegistrationFailed

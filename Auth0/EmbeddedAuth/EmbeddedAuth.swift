@@ -332,6 +332,11 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/passkeyRegistrationFailed`` and the flow stays open. The
     /// passkey stays on the device when the request fails with any error: remove it before you retry, then create a new
     /// passkey for the retry.
+    /// An Action can also reject the data: that fails with
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/validationError`` (read ``EmbeddedAuthError/customErrorMessage``)
+    /// or, when the custom fields are over a limit of the server,
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/customFieldsMaxSizeExceeded``, and the flow stays open too. An
+    /// Action that denies the sign-up ends the flow with ``EmbeddedAuthErrorReason/accessDenied``.
     /// If the passkey lacks required data, or its credential ID (at most 1364 characters once encoded), client data (at
     /// most 1000) or attestation object (at most 2000) is too long for the server, it fails locally with
     /// ``EmbeddedAuthErrorReason/invalidInput(_:)``: nothing is sent and the session is kept.
@@ -380,6 +385,7 @@ public extension EmbeddedAuth {
         confirmSignup(passkey: passkey, customFields: [:])
     }
     #endif
+
 }
 
 // MARK: - EmbeddedCapability

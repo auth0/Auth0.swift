@@ -236,33 +236,21 @@ import Foundation
         #expect(actions == [.enrollPush(appleAppLink: nil, googleAppLink: nil, appName: nil), .enrollTotp])
     }
 
-    @Test func reasonIsValidationErrorUnderInsufficientAuthorization() {
+    @Test(arguments: [
+        ("validation_error", EmbeddedAuthErrorReason.InsufficientAuthorization.validationError),
+        ("custom_fields_max_size_exceeded", EmbeddedAuthErrorReason.InsufficientAuthorization.customFieldsMaxSizeExceeded),
+        ("password_leaked", EmbeddedAuthErrorReason.InsufficientAuthorization.passwordLeaked)
+    ])
+    func reasonIsTheSignupSubReasonOfTheDescriptionUnderInsufficientAuthorization(
+        description: String,
+        expected: EmbeddedAuthErrorReason.InsufficientAuthorization
+    ) {
         let error = EmbeddedAuthError(
-            info: ["error": "insufficient_authorization", "error_description": "validation_error"],
+            info: ["error": "insufficient_authorization", "error_description": description],
             statusCode: 403
         )
-        guard case .insufficientAuthorization(.validationError, _) = error.reason else {
-            Issue.record("Expected .insufficientAuthorization(.validationError, _), got \(error.reason)"); return
-        }
-    }
-
-    @Test func reasonIsCustomFieldsMaxSizeExceededUnderInsufficientAuthorization() {
-        let error = EmbeddedAuthError(
-            info: ["error": "insufficient_authorization", "error_description": "custom_fields_max_size_exceeded"],
-            statusCode: 403
-        )
-        guard case .insufficientAuthorization(.customFieldsMaxSizeExceeded, _) = error.reason else {
-            Issue.record("Expected .insufficientAuthorization(.customFieldsMaxSizeExceeded, _), got \(error.reason)"); return
-        }
-    }
-
-    @Test func reasonIsPasswordLeakedUnderInsufficientAuthorization() {
-        let error = EmbeddedAuthError(
-            info: ["error": "insufficient_authorization", "error_description": "password_leaked"],
-            statusCode: 403
-        )
-        guard case .insufficientAuthorization(.passwordLeaked, _) = error.reason else {
-            Issue.record("Expected .insufficientAuthorization(.passwordLeaked, _), got \(error.reason)"); return
+        guard case .insufficientAuthorization(let sub, _) = error.reason, sub == expected else {
+            Issue.record("Expected .insufficientAuthorization(\(expected), _), got \(error.reason)"); return
         }
     }
 

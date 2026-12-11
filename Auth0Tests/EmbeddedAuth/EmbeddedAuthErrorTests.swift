@@ -92,6 +92,19 @@ struct EmbeddedAuthErrorTests {
         #expect(error.customErrorMessage == nil)
     }
 
+    // The server leaves out an empty value. If one arrives anyway it counts as none, so `if let message = ...` never
+    // shows a blank message.
+    @Test(arguments: [("", "Name is invalid."), ("bad_name", ""), ("", "")])
+    func treatsAnEmptyCustomErrorValueAsNone(code: String, message: String) {
+        let error = EmbeddedAuthError(info: ["error": "insufficient_authorization",
+                                             "error_description": "validation_error",
+                                             "custom_error_code": code,
+                                             "custom_error_message": message],
+                                      statusCode: 403)
+        #expect(error.customErrorCode == (code.isEmpty ? nil : code))
+        #expect(error.customErrorMessage == (message.isEmpty ? nil : message))
+    }
+
     @Test func keepsTheCustomErrorOutOfTheDescriptions() {
         let error = EmbeddedAuthError(info: ["error": "access_denied",
                                              "error_description": "denied",
@@ -104,6 +117,35 @@ struct EmbeddedAuthErrorTests {
             #expect(!text.contains("Dummy message from an Action."))
             #expect(!text.contains("dummy_policy_code"))
         }
+    }
+
+    // An answer without an `error` key prints all of `info` as its description: what is secret in it must stay out.
+    @Test func theDescriptionOfAnAnswerWithoutAnErrorKeyHidesTheSecrets() {
+        let error = EmbeddedAuthError(info: ["custom_error_code": "dummy_policy_code",
+                                             "custom_error_message": "Dummy message from an Action.",
+                                             "auth_session": "dummy-session-secret",
+                                             "next": [["action": "action:confirm:recovery-code:v1", "new_code": "DUMMY-NEW-CODE"]],
+                                             "visible": "visible-value"],
+                                      statusCode: 500)
+        #expect(error.code == unknownError)
+        for text in [error.debugDescription, error.localizedDescription, error.errorDescription ?? ""] {
+            #expect(text.contains("Failed with unknown error"))
+            #expect(text.contains("<REDACTED>"))
+            // Only what is secret is hidden: the rest still helps whoever reads the description.
+            #expect(text.contains("visible-value"))
+            #expect(text.contains("action:confirm:recovery-code:v1"))
+            #expect(!text.contains("dummy_policy_code"))
+            #expect(!text.contains("Dummy message from an Action."))
+            #expect(!text.contains("dummy-session-secret"))
+            #expect(!text.contains("DUMMY-NEW-CODE"))
+        }
+    }
+
+    @Test func theDescriptionOfAnAnswerWithoutAnErrorKeyKeepsValuesThatAreNotJSON() {
+        let error = EmbeddedAuthError(info: ["cause": URLError(.timedOut), "auth_session": "dummy-session-secret"], statusCode: 0)
+        #expect(error.debugDescription.contains("Failed with unknown error"))
+        #expect(error.debugDescription.contains("NSURLErrorDomain"))
+        #expect(!error.debugDescription.contains("dummy-session-secret"))
     }
 
     // MARK: - Equatable

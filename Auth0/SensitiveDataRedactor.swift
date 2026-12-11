@@ -56,6 +56,13 @@ struct SensitiveDataRedactor {
         }
     }
 
+    /// A copy of `info` with the sensitive values replaced by `<REDACTED>`, at any depth, for text that can end up in a log.
+    ///
+    /// Unlike ``redact(_:)``, it takes a dictionary of any values, so a value that isn't JSON can't make it fail.
+    static func redacted(_ info: [String: Any]) -> [String: Any] {
+        redactDictionary(info)
+    }
+
     private static func redactDictionary(_ dict: [String: Any], parentKey: String? = nil) -> [String: Any] {
         var result = dict
         let scopedSensitive = parentKey.flatMap { scopedSensitiveKeys[$0] } ?? []

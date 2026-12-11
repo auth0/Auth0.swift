@@ -216,6 +216,21 @@ private struct MockSignupPasskey: SignupPasskey {
     var rawClientDataJSON = Data(#"{"type":"webauthn.create"}"#.utf8)
     var rawAttestationObject: Data? = Data([0xa3, 0x63, 0x66, 0x6d, 0x74, 0xfb, 0xff])
 }
+
+/// The confirm-sign-up entry of a connection that also offers a passkey: the password hints and the creation options. The
+/// server sends the same options again with every confirm it offers again.
+private func confirmActionWithPasskey() -> [String: Any] {
+    var entry = confirmAction()
+    entry["authn_params_public_key"] = [
+        "challenge": "Y2hhbGxlbmdl",
+        "rp": ["id": "login.example.com", "name": "Example"],
+        "user": ["id": "dXNlci1oYW5kbGU", "name": "user@example.com", "displayName": "User"],
+        "pubKeyCredParams": [["type": "public-key", "alg": -7], ["type": "public-key", "alg": -257]],
+        "authenticatorSelection": ["residentKey": "required", "userVerification": "preferred"],
+        "timeout": 900000
+    ] as [String: Any]
+    return entry
+}
 #endif
 
 // MARK: - Suite
@@ -540,6 +555,60 @@ struct EmbeddedAuthActionsClientTests {
 
         let body = try #require(sent.confirmBody)
         #expect(Set(body.keys) == ["action", "client_id", "auth_session", "passkey"])
+    }
+
+    // An Action can reject a sign-up with a passkey as it rejects one with a password.
+    @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+    @Test(arguments: [
+        ("validation_error", "validationError", true),
+        ("custom_fields_max_size_exceeded", "customFieldsMaxSizeExceeded", false)
+    ])
+    func anActionRejectionOfAPasskeySignupKeepsTheFlowOpen(description: String, sub: String, hasCustomError: Bool) async throws {
+        let sut = await clientAtConfirm()
+        Mock.requestHandler = { _ in
+            (response(403), continuation(session: "sess_5", description: description, next: [confirmActionWithPasskey()],
+                                         extra: hasCustomError ? customError() : [:]))
+        }
+        let error = await #expect(throws: EmbeddedAuthError.self) {
+            _ = try await sut.confirmSignup(passkey: MockSignupPasskey(), customFields: ["ulp_name": "J"]).start()
+        }
+        let info = continuationInfo(error)
+        #expect(info?.sub == sub)
+        #expect(error?.customErrorCode == (hasCustomError ? "bad_name" : nil))
+        #expect(error?.customErrorMessage == (hasCustomError ? "Name is invalid." : nil))
+
+        // The confirm step comes again with the passkey options, so the user can create a new passkey and retry.
+        guard case .confirmSignup(_, let offer?)? = info?.actions.first else {
+            Issue.record("Expected a confirm step with a passkey offer, got \(String(describing: info?.actions))")
+            return
+        }
+        #expect(offer.options.relyingPartyId == "login.example.com")
+        #expect(offer.options.challengeData == Data("challenge".utf8))
+
+        // The flow is still open: the next confirm goes out on the rotated session.
+        let sent = ConfirmRecorder()
+        _ = try await sut.confirmSignup(passkey: MockSignupPasskey(), customFields: ["ulp_name": "Jane"]).start()
+        let body = try #require(sent.confirmBody)
+        #expect(body["auth_session"] as? String == "sess_5")
+        #expect(body["custom_fields"] as? [String: String] == ["ulp_name": "Jane"])
+        #expect(body["passkey"] != nil)
+    }
+
+    @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
+    @Test func aSignupDenyOnThePasskeyPathEndsTheFlowAndKeepsTheCustomError() async {
+        let sut = await clientAtConfirm()
+        Mock.requestHandler = { _ in
+            (response(403), denied("denied", extra: customError(code: "closed", message: "Sign-ups are closed.")))
+        }
+
+        let error = await #expect(throws: EmbeddedAuthError.self) {
+            _ = try await sut.confirmSignup(passkey: MockSignupPasskey(), customFields: ["ulp_name": "Jane"]).start()
+        }
+
+        #expect(reasonName(error?.reason) == "accessDenied")
+        #expect(error?.customErrorCode == "closed")
+        #expect(error?.customErrorMessage == "Sign-ups are closed.")
+        await expectNoSession(sut)
     }
     #endif
 }

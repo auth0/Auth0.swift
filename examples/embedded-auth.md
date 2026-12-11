@@ -997,8 +997,8 @@ if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) {
 |---|---|
 | Success | `confirmSignup(passkey:)` returns `Credentials`. The SDK clears the session after the token exchange succeeds. |
 | The user cancels the system UI | Nothing was sent to Auth0 and the session is still valid. Show the UI again, or call `confirmSignup(password:)` to sign up without a passkey. |
-| `.insufficientAuthorization(.passkeyRegistrationFailed, nextActions)` | The server rejected the registration. The SDK adopts the rotated session. Remove the rejected passkey from the device. Create a new passkey to retry only when `nextActions` has a `.confirmSignup` with a `passkey` offer, which carries the new challenge. Otherwise, or to skip the passkey, call `confirmSignup(password:)` to sign up with a password or, when none is required, without one. |
-| `.insufficientAuthorization(.validationError, nextActions)`, `.insufficientAuthorization(.customFieldsMaxSizeExceeded, nextActions)` | An Action rejected the data, or the custom fields are over a limit of the server. The flow stays open on the rotated session and `nextActions` offers `.confirmSignup` again. The passkey is on the device: remove it. Fix the input, then create a new passkey and call `confirmSignup(passkey:customFields:)` again, or call `confirmSignup(password:customFields:)`. See [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields). |
+| `.insufficientAuthorization(.passkeyRegistrationFailed, nextActions)` | The server rejected the registration. The SDK adopts the rotated session. Remove the rejected passkey from the device. Create a new passkey to retry only when `nextActions` has a `.confirmSignup` with a `passkey` offer, which carries the options to create it from. Otherwise, or to skip the passkey, call `confirmSignup(password:)` to sign up with a password or, when none is required, without one. |
+| `.insufficientAuthorization(.validationError, nextActions)`, `.insufficientAuthorization(.customFieldsMaxSizeExceeded, nextActions)` | An Action rejected the data, or the custom fields are over a limit of the server. The flow stays open on the rotated session and `nextActions` offers `.confirmSignup` again. The passkey is on the device: remove it. Fix the input. Create a new passkey to retry only when `nextActions` has a `.confirmSignup` with a `passkey` offer, which carries the options to create it from, then call `confirmSignup(passkey:customFields:)` again. Otherwise, or to skip the passkey, call `confirmSignup(password:customFields:)`. See [Auth0 Actions](#auth0-actions-custom-errors-and-sign-up-custom-fields). |
 | `.invalidInput(message)` | A local check failed, for example the registration has no attestation object or is over the server's limits. Nothing was sent and the session is kept. The message never contains passkey data. The passkey was already created: remove it before you create a new one. |
 | `.network` | The request failed before an answer arrived. The session is kept. The passkey is on the device and the SDK doesn't keep the registration: remove the passkey, then create a new one to retry. If the failure hit the final token exchange, the server decides whether it can still complete, so be ready to start over. |
 | `.accessDenied`, `.invalidRequest`, `.tooManyAttempts`, `.tooManyLogins`, `.ipBlocked`, `.unknown` | The flow has ended. Start over with `authorize()`. A passkey created before it ended stays on the device: remove it. |
@@ -1075,6 +1075,14 @@ do {
         // and call confirmSignup again.
         let message = error.customErrorMessage ?? "The details weren't accepted."
         _ = message
+    case .insufficientAuthorization(.customFieldsMaxSizeExceeded, _):
+        // The custom fields are over a limit of the server and the flow is still live: call confirmSignup again with
+        // fewer or shorter fields.
+        break
+    case .insufficientAuthorization(.passwordLeaked, _):
+        // The password appears in a data breach and the flow is still live: ask for another one and call confirmSignup
+        // again.
+        break
     case .accessDenied:
         // The Action denied the sign-up and the flow has ended: show the message and start over with authorize().
         let message = error.customErrorMessage ?? "The sign-up was denied."
@@ -1100,6 +1108,12 @@ client.confirmSignup(password: password, customFields: customFields).start { res
         case .insufficientAuthorization(.validationError, _):
             // Show error.customErrorMessage, let the user fix the input and call confirmSignup again
             break
+        case .insufficientAuthorization(.customFieldsMaxSizeExceeded, _):
+            // The custom fields are over a limit of the server: call confirmSignup again with fewer or shorter fields
+            break
+        case .insufficientAuthorization(.passwordLeaked, _):
+            // The password appears in a data breach: ask for another one and call confirmSignup again
+            break
         case .accessDenied:
             // Show error.customErrorMessage. The flow has ended: start over with authorize()
             break
@@ -1113,16 +1127,28 @@ client.confirmSignup(password: password, customFields: customFields).start { res
 
 ##### Custom fields
 
-Both `confirmSignup` steps take `customFields`, a dictionary of strings that the tenant's pre-user-registration Action reads as `event.request.body`. The SDK sends it as `custom_fields` and leaves it out when it is empty. It doesn't check the fields: the server does. `confirmSignup(password:)` and `confirmSignup(passkey:)` send none.
+Both `confirmSignup` steps take `customFields`, a dictionary of strings that the tenant's pre-user-registration Action reads as `event.request.body`. The SDK sends it as `custom_fields` and leaves it out when it is empty. Only an empty dictionary sends nothing: a field with an empty value is sent as it is, and the Action reads an empty string. Drop the blank values first, as the demo app does. The SDK doesn't check the fields: the server does. `confirmSignup(password:)` and `confirmSignup(passkey:)` send none.
 
 ```swift
-let customFields = ["ulp_name": "Jane", "ulp_plan": "pro"]
+// What the user typed, without the blank values, so none is sent as an empty string:
+let customFields = ["ulp_name": name, "ulp_plan": plan]
+    .mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    .filter { !$0.value.isEmpty }
 
 // With a password, or with nil when the connection doesn't collect one:
 let credentials = try await client.confirmSignup(password: password, customFields: customFields).start()
+_ = credentials
+```
 
-// With a passkey, on iOS 16.6+, macOS 13.5+ and visionOS 1.0+:
-// let credentials = try await client.confirmSignup(passkey: registration, customFields: customFields).start()
+With a passkey instead, where passkeys are supported, send the same `customFields` with `confirmSignup(passkey:customFields:)`. The two are alternatives: once one of them returns `Credentials` the SDK clears the session, so calling the other one after that fails with `.noActiveSession`. Call only the one the user chose.
+
+```swift
+#if !os(tvOS) && !os(watchOS)
+if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) {
+    let credentials = try await client.confirmSignup(passkey: registration, customFields: customFields).start()
+    _ = credentials
+}
+#endif
 ```
 
 <details>
@@ -1146,7 +1172,7 @@ Limits the server enforces:
 
 - At most 100 fields, and 1000 UTF-16 code units per value.
 - A limit on the total size. Going over a size limit fails with `.insufficientAuthorization(.customFieldsMaxSizeExceeded, nextActions)`. The flow stays open, so call `confirmSignup` again with fewer or shorter fields.
-- A key with control, line-separator or bidirectional characters, or a value with the null character, ends the flow with `.invalidRequest` and the `error_description` `invalid_custom_fields`. Start a new flow with `authorize()`.
+- A key with control, line-separator or bidirectional characters, or a value with the null character, ends the flow with `.invalidRequest`. Start a new flow with `authorize()`.
 
 A password that appears in a data breach also keeps the flow open at sign-up in some cases, see [Sign up with a password](#sign-up-with-a-password). The SDK keeps nothing between calls: like the password, pass the custom fields again with every retry, for example after `.network` or `.validationError`. Don't put credentials in custom fields.
 
