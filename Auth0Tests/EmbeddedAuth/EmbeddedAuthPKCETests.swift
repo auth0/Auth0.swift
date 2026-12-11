@@ -137,7 +137,7 @@ private final class ReleaseObservation: @unchecked Sendable {
 }
 
 /// The steps that complete the flow with an `authorization_code`, which is then exchanged at `/oauth/token`.
-private let completingStepNames = ["verifyOtp", "verifyPassword", "verifyOob", "confirmRecoveryCode", "confirmSignup", "confirmSignupWithPassword"]
+private let completingStepNames = ["verifyOtp", "verifyPassword", "verifyOob", "confirmRecoveryCode", "confirmSignup", "confirmSignupWithPassword", "confirmTotp"]
 
 private func completingRequest(_ name: String, _ sut: EmbeddedAuth) -> Request<Credentials, EmbeddedAuthError> {
     switch name {
@@ -146,6 +146,7 @@ private func completingRequest(_ name: String, _ sut: EmbeddedAuth) -> Request<C
     case "verifyOob": return sut.verifyOob()
     case "confirmRecoveryCode": return sut.confirmRecoveryCode()
     case "confirmSignupWithPassword": return sut.confirmSignup(password: "Passw0rd!")
+    case "confirmTotp": return sut.confirmTotp("123456")
     default: return sut.confirmSignup(password: nil)
     }
 }
@@ -225,8 +226,12 @@ struct EmbeddedAuthPKCETests {
         _ = try? await sut.challengePush(index: 0).start()
         _ = try? await sut.verifyRecoveryCode("recovery-code").start()
         _ = try? await sut.signup().start()
+        _ = try? await sut.enrollTotp().start()
+        _ = try? await sut.enrollPhone("+14155550123", deliveryMethod: .voice).start()
+        _ = try? await sut.enrollPush().start()
+        _ = try? await sut.enrollRecoveryCode().start()
 
-        #expect(recorder.authorizeBodies.count == 8)
+        #expect(recorder.authorizeBodies.count == 12)
         for continuation in recorder.authorizeBodies {
             #expect(continuation["code_challenge"] == nil)
             #expect(continuation["code_challenge_method"] == nil)

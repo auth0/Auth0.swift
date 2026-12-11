@@ -223,6 +223,19 @@ import Foundation
         }
     }
 
+    @Test func reasonIsEnrollmentExpiredUnderInsufficientAuthorization() {
+        // Recoverable, unlike an expired push challenge: the enroll actions are offered again.
+        let error = EmbeddedAuthError(info: [
+            "error": "insufficient_authorization",
+            "error_description": "enrollment_expired",
+            "next": [["action": "action:enroll:push:v1"], ["action": "action:enroll:totp:v1"]]
+        ], statusCode: 403)
+        guard case .insufficientAuthorization(.enrollmentExpired, let actions) = error.reason else {
+            Issue.record("Expected .insufficientAuthorization(.enrollmentExpired, _), got \(error.reason)"); return
+        }
+        #expect(actions == [.enrollPush(appleAppLink: nil, googleAppLink: nil, appName: nil), .enrollTotp])
+    }
+
     @Test func reasonIsNoneForUnclassifiedInsufficientAuthorizationDescription() {
         let error = EmbeddedAuthError(
             info: ["error": "insufficient_authorization", "error_description": "some_future_description"],
@@ -256,6 +269,16 @@ import Foundation
         )
         guard case .tooManyWrongOtpAttempts = error.reason else {
             Issue.record("Expected .tooManyWrongOtpAttempts, got \(error.reason)"); return
+        }
+    }
+
+    @Test func reasonIsTooManyResendAttemptsUnderAccessDenied() {
+        let error = EmbeddedAuthError(
+            info: ["error": "access_denied", "error_description": "too_many_resend_attempts"],
+            statusCode: 403
+        )
+        guard case .tooManyResendAttempts = error.reason else {
+            Issue.record("Expected .tooManyResendAttempts, got \(error.reason)"); return
         }
     }
 
@@ -682,10 +705,11 @@ import Foundation
             "next": [["action": "action:verify:oob:v1", "poll_in_ms": 2000]]
         ], statusCode: 403)
         guard case .insufficientAuthorization(_, let actions) = error.reason,
-              case .verifyOob(let pollInMs) = actions.first else {
+              case .verifyOob(let pollInMs, let uri) = actions.first else {
             Issue.record("Expected .verifyOob"); return
         }
         #expect(pollInMs == 2000)
+        #expect(uri == nil)
     }
 
     @Test func reasonDropsVerifyOobMissingPollInMs() {

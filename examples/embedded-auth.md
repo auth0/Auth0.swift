@@ -15,6 +15,7 @@
 - [Sign up with a password](#sign-up-with-a-password)
 - [Sign up with a passkey](#sign-up-with-a-passkey)
 - [MFA flows](#mfa-flows)
+- [MFA enrollment](#mfa-enrollment)
 - [Error handling during the flow](#error-handling-during-the-flow)
 
 ### Embedded Authorization flow
@@ -37,7 +38,7 @@ let client = Auth0.embeddedAuth()
 > Sign-in with an email OTP (`.challengeEmail` / `.verifyOTP`) is for **existing users**. New users register through the [sign-up](#sign-up) steps (`.signup` / `.confirmSignup`), which reuse the same identify, challenge and verify steps and which the server offers only when the connection allows self-registration.
 
 > [!NOTE]
-> New next actions can be added in future releases, and `.signup` / `.confirmSignup` and `.verifyPasskey` were added during the v4 beta, as were the `.invalidPasskey` and `.passkeyRegistrationFailed` sub-reasons and the `.invalidInput` error reason. If you switch over `NextAction`, `EmbeddedCapability` or `EmbeddedAuthErrorReason`, keep a `default:` branch (or handle `.unknown`) so new cases don't break your build. The passkey cases, `.verifyPasskey`, `.invalidPasskey` and `.passkeyRegistrationFailed`, exist only where passkeys are supported (iOS, macOS, Mac Catalyst and visionOS). If your app also targets tvOS or watchOS, wrap the code that names them in `#if !os(tvOS) && !os(watchOS)`.
+> New next actions can be added in future releases, and `.signup` / `.confirmSignup`, `.verifyPasskey` and the [MFA enrollment](#mfa-enrollment) actions (`.enrollTotp`, `.confirmTotp`, `.enrollPhone`, `.enrollPush` and `.enrollRecoveryCode`) were added during the v4 beta, as were the `.invalidPasskey`, `.passkeyRegistrationFailed`, `.invalidPhone` and `.tooManyRequests` sub-reasons and the `.invalidInput` and `.tooManyAuthenticators` error reasons. If you switch over `NextAction`, `EmbeddedCapability` or `EmbeddedAuthErrorReason`, keep a `default:` branch (or handle `.unknown`) so new cases don't break your build. The passkey cases, `.verifyPasskey`, `.invalidPasskey` and `.passkeyRegistrationFailed`, exist only where passkeys are supported (iOS, macOS, Mac Catalyst and visionOS). If your app also targets tvOS or watchOS, wrap the code that names them in `#if !os(tvOS) && !os(watchOS)`.
 
 > [!IMPORTANT]
 > Choose the step to present by the **type** of the entry in `nextActions`, never by its **position**, and always handle the other entries too. The order is up to the server, and `authorize(connection:)` now advertises passkey sign-in where the platform supports it, so a passkey entry can appear next to the identify steps. See [Passkey](#passkey).
@@ -103,7 +104,9 @@ func handleNextActions(_ actions: [NextAction]) async throws -> Credentials {
     case .verifyOTP(let channel, let identifier):
         let otp = // … collect OTP from your UI (shown at: identifier ?? "") …
         return try await client.verifyOtp(otp, type: channel == .totp ? .totp : .oob).start()
-    case .verifyOob(let pollInMs):
+    case .verifyOob(let pollInMs, _):
+        // The second value is the push enrollment URI: it is set only while a push is being enrolled,
+        // see "MFA enrollment".
         return try await pollForPushApproval(pollInMs: pollInMs)
     case .verifyPassword:
         let password = // … collect password from your UI …
@@ -131,6 +134,9 @@ func handleNextActions(_ actions: [NextAction]) async throws -> Credentials {
             entered = await askUserForPassword(rules: password.complexity, isRequired: password.isRequired)
         }
         return try await client.confirmSignup(password: entered).start()
+    case .enrollTotp, .confirmTotp, .enrollPhone, .enrollPush, .enrollRecoveryCode:
+        // The user has to set up a second factor before the sign-in can finish. See "MFA enrollment".
+        return try await enrollSecondFactor(actions)
     #if !os(tvOS) && !os(watchOS)
     case .verifyPasskey(let options, _):
         // This case doesn't exist on tvOS and watchOS. Passkey sign-in needs iOS 16.6+, macOS 13.5+ or
@@ -192,6 +198,11 @@ Each `EmbeddedAuth` function is the answer to one entry of `nextActions`. Call i
 | `signup()` | `.signup` | Continues: the registration steps | [Sign up](#sign-up) |
 | `confirmSignup(password:)` | `.confirmSignup` | Returns `Credentials` | [Sign up with a password](#sign-up-with-a-password) |
 | `confirmSignup(passkey:)` | `.confirmSignup` with a `passkey` offer | Returns `Credentials` | [Sign up with a passkey](#sign-up-with-a-passkey) |
+| `enrollTotp()` | `.enrollTotp` | Continues: `.confirmTotp(totp:)` | [MFA enrollment](#mfa-enrollment) |
+| `confirmTotp(_:)` | `.confirmTotp` | Returns `Credentials`, or continues with `.enrollRecoveryCode` | [MFA enrollment](#mfa-enrollment) |
+| `enrollPhone(_:deliveryMethod:)` | `.enrollPhone` | Continues: `.verifyOTP`, confirmed with `verifyOtp(_:type:)` | [MFA enrollment](#mfa-enrollment) |
+| `enrollPush()` | `.enrollPush` | Continues: `.verifyOob(pollInMs:uri:)` with the enrollment `uri` | [MFA enrollment](#mfa-enrollment) |
+| `enrollRecoveryCode()` | `.enrollRecoveryCode` | Continues: `.confirmRecoveryCode(newCode:)` | [MFA enrollment](#mfa-enrollment) |
 
 The next sections follow one sign-in from the first screen to the credentials. They use this helper to read the entries a continuing step offers:
 
@@ -224,7 +235,7 @@ When `nextActions` contains `.verifyPassword`, submit the user's password with `
 
 A wrong password fails with `.insufficientAuthorization(.invalidIdentifierOrPassword, nextActions)`. The flow stays live on a rotated session, and `nextActions` is `[.verifyPassword]` again, so show the error and present the password step once more. The server deliberately does not say whether the password or the user was wrong.
 
-If a second factor is required but the user has no enrolled factor, `verifyPassword` fails with `.noEligibleFactors` after a correct password. The flow has ended: fall back to a redirect-based flow such as Universal Login.
+If a second factor is required but the user has none, `verifyPassword` fails with `.insufficientAuthorization` and the enrollment steps in `nextActions` when the app advertises them, which the default capabilities do: see [MFA enrollment](#mfa-enrollment). When the server offers none to enroll, it fails with `.noEligibleFactors` after a correct password. The flow has ended: fall back to a redirect-based flow such as Universal Login.
 
 An empty password is sent to the server like any other and comes back as `.invalidRequest`, which ends the flow. Disable the submit button while the field is empty.
 
@@ -240,7 +251,7 @@ func signIn(password: String) async throws -> Credentials {
             // Show "incorrect username or password". nextActions is [.verifyPassword]: ask for the password again.
             return try await handleNextActions(nextActions)
         case .noEligibleFactors:
-            // The password was right but a second factor is required and none is enrolled.
+            // The password was right but a second factor is required, and the user has none and none can be enrolled.
             throw error
         case .insufficientAuthorization(_, let nextActions):
             // Any other continuation, for example a second factor after the password.
@@ -994,7 +1005,7 @@ After the primary factor succeeds the server may require a second factor. The `n
 
 **Push notification (polling)**
 
-When `nextActions` has `.challengePush(index:name:)`, call `challengePush(index:)` with its `index` unchanged. The server sends the push to the device named `name` and the request continues with `.verifyOob(pollInMs:)`. Then poll `verifyOob()`: it returns `Credentials` once the user approves, continues with `.authorizationPending` while they haven't, and ends with `.authorizationRejected` if they deny it or `.challengeExpired` if it times out.
+When `nextActions` has `.challengePush(index:name:)`, call `challengePush(index:)` with its `index` unchanged. The server sends the push to the device named `name` and the request continues with `.verifyOob(pollInMs:uri:)`, where `uri` is `nil`. Then poll `verifyOob()`: it returns `Credentials` once the user approves, continues with `.authorizationPending` while they haven't, and ends with `.authorizationRejected` if they deny it or `.challengeExpired` if it times out.
 
 ```swift
 func pollForPushApproval(pollInMs: Int) async throws -> Credentials {
@@ -1011,7 +1022,7 @@ func pollForPushApproval(pollInMs: Int) async throws -> Credentials {
                 // Not approved yet, or polled too early. Use the interval from the latest
                 // response — after slow_down it is longer than before.
                 intervalMs = next.compactMap {
-                    if case .verifyOob(let ms) = $0 { return ms } else { return nil }
+                    if case .verifyOob(let ms, _) = $0 { return ms } else { return nil }
                 }.first ?? intervalMs
             default:
                 throw error
@@ -1040,6 +1051,127 @@ do {
 }
 ```
 
+#### MFA enrollment
+
+Some tenants require every user to sign in with a second factor, such as an authenticator app or a text message code. A user who signs in without one, for example right after signing up, has to set one up before the sign-in can finish. The flow lets them do it inside the app:
+
+1. **The user signs in as usual.** If they still need a second factor, the continuation doesn't finish the sign-in. Its `nextActions` list the factors the user can set up, for example `.enrollPush`, `.enrollTotp` and `.enrollPhone`. The server offers only the factors the tenant enables and `capabilities` advertises.
+2. **Start the setup.** Call the function of the factor the user picked. The other entries stay in `nextActions`, so the user can change their mind.
+3. **Prove the factor works.** If that is the last step, the confirming call returns `Credentials`.
+4. **Recovery code.** If the tenant enforces recovery codes, the server asks for one before it finishes: `.enrollRecoveryCode` is offered after the first factor is confirmed. Call `enrollRecoveryCode()`, show the code so the user can record it, then call `confirmRecoveryCode()`. This step can't be skipped.
+
+| Factor | Start | Show | Confirm |
+|---|---|---|---|
+| Authenticator app | `enrollTotp()` | `.confirmTotp(totp:)`: `totp.uri` as a QR code, or `totp.secret` for manual entry, and `totp.issuer` and `totp.accountName` to label the screen | `confirmTotp(_:)` |
+| Phone | `enrollPhone(_:deliveryMethod:)`: the server sends a code | `.verifyOTP`, with the masked number | `verifyOtp(_:type:)` with `.oob` |
+| Push | `enrollPush()` | `.verifyOob(pollInMs:uri:)`: `uri` as a QR code for the push app, and the name and the store links of the app from `.enrollPush(appleAppLink:googleAppLink:appName:)` | `verifyOob()`, polled every `pollInMs` |
+| Recovery code | `enrollRecoveryCode()` | `.confirmRecoveryCode(newCode:)` | `confirmRecoveryCode()` |
+
+```swift
+/// Sets up the second factor the user picks from `actions`, and returns the credentials once the sign-in finishes.
+func enrollSecondFactor(_ actions: [NextAction]) async throws -> Credentials {
+    // Choose by type, as everywhere else. A step that finishes a setup the user already started comes first, so
+    // the other factors the server still lists don't pull them away from it. Otherwise take the first factor.
+    let inProgress = actions.first {
+        switch $0 {
+        case .confirmTotp, .verifyOTP, .verifyOob, .confirmRecoveryCode: return true
+        default: return false
+        }
+    }
+    guard let action = inProgress ?? actions.first else {
+        throw EmbeddedAuthError(info: ["error": "no_next_steps"], statusCode: 0)
+    }
+    switch action {
+    case .enrollTotp:
+        let next = try await nextActions { try await client.enrollTotp().start() }
+        return try await enrollSecondFactor(next)
+
+    case .confirmTotp:
+        // Show the uri of its TotpUri as a QR code, and its secret (when it isn't nil) for manual entry. Label the screen
+        // with its issuer and accountName (when they aren't nil), so the user knows what they are setting up.
+        let code = // … collect the code the authenticator app shows, with the digits 0 to 9 only …
+        return try await confirmingEnrollment { try await client.confirmTotp(code).start() }
+
+    case .enrollPhone(let deliveryMethods):
+        // Only send a delivery method the server offered. Without one, use another entry.
+        guard let method = deliveryMethods.first else {
+            return try await enrollSecondFactor(actions.filter { if case .enrollPhone = $0 { return false } else { return true } })
+        }
+        let phone = // … collect the phone number, in international format …
+        do {
+            try await client.enrollPhone(phone, deliveryMethod: method).start()
+        } catch let error as EmbeddedAuthError {
+            guard case .insufficientAuthorization(let reason, let next) = error.reason else { throw error }
+            switch reason {
+            case .invalidPhone:
+                // The server rejected the number: ask for another one, not for another factor.
+                return try await enrollSecondFactor(next.filter { if case .enrollPhone = $0 { return true } else { return false } })
+            case .tooManyRequests:
+                // The limit of messages was reached: tell the user to wait, then call enrollPhone again.
+                throw error
+            default:
+                // The code was sent: next has the code step.
+                return try await enrollSecondFactor(next)
+            }
+        }
+        throw EmbeddedAuthError(info: ["error": "unexpected_success"], statusCode: 0)
+
+    case .verifyOTP(let channel, _):
+        // The code the server sent to the phone. Show the masked number (the identifier of this entry) it went to.
+        let code = // … collect the code, with the digits 0 to 9 only …
+        return try await confirmingEnrollment {
+            try await client.verifyOtp(code, type: channel == .totp ? .totp : .oob).start()
+        }
+
+    case .enrollPush:
+        // The push app is usually on another device. Tell the user which app to install (its appName, when it isn't nil),
+        // with the store link for that device, or both (its appleAppLink and googleAppLink, when they aren't nil).
+        let next = try await nextActions { try await client.enrollPush().start() }
+        return try await enrollSecondFactor(next)
+
+    case .verifyOob(let pollInMs, _):
+        // While a push is being enrolled, its uri is set: show it as a QR code for the push app to scan.
+        return try await confirmingEnrollment { try await pollForPushApproval(pollInMs: pollInMs) }
+
+    case .enrollRecoveryCode:
+        let next = try await nextActions { try await client.enrollRecoveryCode().start() }
+        return try await enrollSecondFactor(next)
+
+    case .confirmRecoveryCode:
+        // Show its newCode and wait until the user says they have recorded it.
+        return try await client.confirmRecoveryCode().start()
+
+    default:
+        return try await handleNextActions(actions)
+    }
+}
+
+/// Runs the step that confirms a factor. It returns `Credentials`, or the server answers with more to do: the
+/// recovery code, or the same confirmation again after a wrong code.
+func confirmingEnrollment(_ step: () async throws -> Credentials) async throws -> Credentials {
+    do {
+        return try await step()
+    } catch let error as EmbeddedAuthError {
+        guard case .insufficientAuthorization(_, let next) = error.reason else { throw error }
+        // After a wrong code the reason is .invalidCode and the same confirmation is offered again: tell the user the
+        // code was wrong here, for example "Wrong code, try again", before the step is shown once more. After an expired
+        // push QR code it is .enrollmentExpired and the enroll actions are offered again: tell the user it expired.
+        return try await enrollSecondFactor(next)
+    }
+}
+```
+
+> [!NOTE]
+> - The `secret`, `issuer` and `accountName` of the `TotpUri` in `.confirmTotp(totp:)` are read from its `uri`, so each is `nil` when the `uri` doesn't carry it. The `issuer` is the `issuer` item of the `uri`, or else the part of its label before the first `:`. The `accountName` is the part of the label after the first `:`, or the whole label when it has no `:`. Both are decoded and trimmed, for display.
+> - `.enrollPush(appleAppLink:googleAppLink:appName:)` has the store links and the name of the push app (Auth0 Guardian, or the custom app the tenant configured), so the screen can tell the user which app to install. Each can be `nil`, and the name is text the tenant sets: show it as plain text.
+> - `.verifyOob(pollInMs:uri:)` has a `uri` only while a push is being enrolled, on every poll answer. A push challenge never has one. Polling works as for a challenge: wait `pollInMs` between calls, and stop on `Credentials`, a new `nextActions` or a terminal error.
+> - The TOTP `uri` and `secret`, the push `uri` and the recovery `newCode` are secrets, and the TOTP `accountName` is usually the user's email address. The SDK redacts them from its request and response logs, and a `NextAction`, or an error reason that holds one, prints without them with `print`, string interpolation or `debugPrint`, as does a `TotpUri` on its own. `dump(_:)` and the debugger still show the stored values, and so does the error's `info`, which holds the raw response. Don't log those yourself, and don't keep the secrets longer than the screen that shows them.
+> - A wrong code fails with `.insufficientAuthorization(.invalidCode, nextActions)` and the confirming step is offered again. A rejected phone number fails with `.invalidPhone`, and reaching the limit of messages with `.tooManyRequests`. The SDK checks nothing locally: the server decides whether a code, a number or a delivery method is valid.
+> - Pass the digits 0 to 9 only. A code with a space, a letter or a digit of another script, an empty code or an empty phone number is a malformed request, which comes back as `.invalidRequest` and ends the flow. Strip the spaces some authenticator apps show in a code, and disable the submit button while a field is empty.
+> - The five enrollment capabilities are in `EmbeddedCapability.all`. To offer only some factors, pass the capabilities without the others to `authorize(connection:capabilities:scope:audience:)`, for example `EmbeddedCapability.all.filter { $0 != .enrollPhone && $0 != .enrollPush }` to offer only the authenticator app. A user who has to enroll but has no factor on offer fails with `.noEligibleFactors`, and a user who has reached the limit of factors with `.tooManyAuthenticators`: start over with `authorize()`.
+> - A push QR code that expired, or an enrollment that was replaced or no longer exists, fails the poll of `verifyOob()` with `.insufficientAuthorization(.enrollmentExpired, nextActions)`, and `nextActions` offers the enroll actions again. This is not `.challengeExpired`, which ends the flow for a push challenge. Tell the user the QR code expired, and call `enrollPush()` for a new one.
+> - If a step fails with `.network`, the session is kept and the same step can be called again.
+
 #### Error handling during the flow
 
 ```swift
@@ -1057,11 +1189,20 @@ do {
     case .tooManyWrongOtpAttempts:
         // Too many wrong attempts — start over with authorize().
         break
+    case .tooManyResendAttempts:
+        // Too many codes were sent to this identifier — the flow has ended. Ask the user to wait, then start over with
+        // authorize().
+        break
     case .authorizationRejected:
         // Push notification was denied — start over with authorize().
         break
     case .noEligibleFactors:
-        // User has no enrolled MFA factors — fall back to a redirect-based flow.
+        // A second factor is required but the user has none the app can use, and none to enroll — fall back to a
+        // redirect-based flow.
+        break
+    case .tooManyAuthenticators:
+        // The user is at the limit of second factors, so a new one can't be enrolled — start over with authorize()
+        // and have them sign in with a factor they already have.
         break
     case .consentRequired:
         // Consent can't be collected in the embedded flow — sign in with a redirect-based flow such as Universal Login.
@@ -1103,7 +1244,7 @@ do {
 |---|---|---|---|
 | `invalid_identifier_or_code` | `.invalidIdentifierOrCode` | The identifier or one-time code was rejected on the primary path. It is ambiguous on purpose, so a wrong code and an unknown user look the same. | Show a generic "incorrect code" message and let the user retry. |
 | `invalid_code` | `.invalidCode` | A one-time code or recovery code was wrong for a user the server has already identified. | Let the user re-enter the code. |
-| `authorization_pending` | `.authorizationPending` | The push notification has not been approved yet. | Wait for the `pollInMs` from `.verifyOob(pollInMs:)`, then call `verifyOob()` again. |
+| `authorization_pending` | `.authorizationPending` | The push notification has not been approved yet. | Wait for the `pollInMs` from `.verifyOob(pollInMs:uri:)`, then call `verifyOob()` again. |
 | `invalid_identifier_or_password` | `.invalidIdentifierOrPassword` | The identifier (email, phone or username) or the password was rejected. It is ambiguous on purpose, so a wrong password and an unknown user look the same. | Show a generic "incorrect username or password" message and present `nextActions` again; it holds `.verifyPassword`. |
 | `invalid_passkey` | `.invalidPasskey` | The passkey assertion could not be verified. The server doesn't say why. | Show the passkey UI again with the **new** options in `nextActions`, or offer another entry. The server may not offer the passkey again. |
 | `passkey_registration_failed` | `.passkeyRegistrationFailed` | The passkey registration of a sign-up was rejected. | Remove the rejected passkey from the device. When `nextActions` has a `.confirmSignup` with a `passkey` offer, create a new passkey from its options and call `confirmSignup(passkey:)`. Otherwise, or to skip the passkey, call `confirmSignup(password:)` to sign up without one. See [Sign up with a passkey](#sign-up-with-a-passkey). |
@@ -1111,6 +1252,9 @@ do {
 | `password_required` | `.passwordRequired` | `confirmSignup` was called without a password, but the connection requires one. | Ask for a password and call `confirmSignup(password:)` again. |
 | `password_not_accepted` | `.passwordNotAccepted` | `confirmSignup(password:)` was called with a password, but the connection does not collect one. | Call `confirmSignup(password: nil)` without a password. |
 | `invalid_password` | `.invalidPassword` | The password does not meet the connection's password policy. | Show the hints again, ask for another password and call `confirmSignup(password:)` again. |
+| `invalid_phone` | `.invalidPhone` | The phone number passed to `enrollPhone(_:deliveryMethod:)` was rejected. | Ask for another number and call `enrollPhone(_:deliveryMethod:)` again. |
+| `too_many_requests` | `.tooManyRequests` | The user or the tenant reached the limit of messages the server sends to enroll a phone. | Ask the user to wait before calling `enrollPhone(_:deliveryMethod:)` again. |
+| `enrollment_expired` | `.enrollmentExpired` | While a push is being enrolled, the QR code expired, or the enrollment was replaced or no longer exists. | Tell the user, and call `enrollPush()` for a new QR code: `nextActions` offers the enroll actions again. |
 
 ```swift
 guard case .insufficientAuthorization(let subReason, let nextActions) = error.reason else {
@@ -1134,6 +1278,12 @@ case .authorizationPending, .slowDown:
     break
 case .passwordRequired, .passwordNotAccepted, .invalidPassword:
     // Only returned by confirmSignup(password:) — see "Sign up with a password".
+    break
+case .invalidPhone, .tooManyRequests:
+    // Only returned by enrollPhone(_:deliveryMethod:) — see "MFA enrollment".
+    break
+case .enrollmentExpired:
+    // Only returned while polling verifyOob() for a push enrollment — see "MFA enrollment".
     break
 case .none:
     // A plain continuation — present nextActions.first.

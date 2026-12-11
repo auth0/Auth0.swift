@@ -24,13 +24,17 @@ public enum EmbeddedAuthErrorReason: Sendable {
     /// Terminal: too many wrong OTP submissions. Restart the flow.
     case tooManyWrongOtpAttempts
 
+    /// Terminal: the limit of verification codes sent to this identifier was reached. Restart the flow.
+    case tooManyResendAttempts
+
     /// Terminal: the push (out-of-band) challenge expired or could not be found. Restart the flow.
     case challengeExpired
 
     /// Terminal: the user explicitly denied the push notification. Restart the flow.
     case authorizationRejected
 
-    /// Terminal: a second factor is required but the user has no eligible factor. Fall back to a redirect-based flow.
+    /// Terminal: a second factor is required, but the user has none the app can use and the server offers none to
+    /// enroll, for example because the app didn't advertise the enrollment capabilities. Fall back to a redirect-based flow.
     case noEligibleFactors
 
     /// Terminal: consent is required but cannot be collected in the embedded flow.
@@ -45,6 +49,12 @@ public enum EmbeddedAuthErrorReason: Sendable {
     /// complete sign-in path, for example both ``EmbeddedCapability/identifyUsername`` and
     /// ``EmbeddedCapability/verifyPassword``.
     case noNextSteps
+
+    /// Terminal: the user has reached the limit of second-factor authenticators, so a new one can't be enrolled.
+    ///
+    /// Start a new flow with ``EmbeddedAuth/authorize(connection:)``, and have the user sign in with a factor they
+    /// already have.
+    case tooManyAuthenticators
 
     /// Terminal: breached password detection blocked the login or the sign-up because the password appears in a data breach.
     ///
@@ -83,8 +93,8 @@ public enum EmbeddedAuthErrorReason: Sendable {
     ///
     /// The session is preserved — retrying the same step is safe. That includes the final token exchange of
     /// ``EmbeddedAuth/verifyOtp(_:type:)``, ``EmbeddedAuth/verifyPassword(_:)``, ``EmbeddedAuth/verifyOob()``,
-    /// ``EmbeddedAuth/confirmRecoveryCode()``, ``EmbeddedAuth/confirmSignup(password:)``,
-    /// `confirmSignup(passkey:)` and `verifyPasskey(_:)`.
+    /// ``EmbeddedAuth/confirmRecoveryCode()``, ``EmbeddedAuth/confirmTotp(_:)``,
+    /// ``EmbeddedAuth/confirmSignup(password:)``, `confirmSignup(passkey:)` and `verifyPasskey(_:)`.
     ///
     /// The SDK never keeps the password given to ``EmbeddedAuth/confirmSignup(password:)``, so pass it again when you retry.
     /// The SDK doesn't keep a passkey assertion, so retrying `verifyPasskey(_:)` means passing the same one again; if
@@ -146,6 +156,23 @@ public enum EmbeddedAuthErrorReason: Sendable {
         ///
         /// Ask the user for another one and call ``EmbeddedAuth/confirmSignup(password:)`` again.
         case invalidPassword
+
+        /// The server rejected the phone number being enrolled.
+        ///
+        /// Ask the user for another number and call ``EmbeddedAuth/enrollPhone(_:deliveryMethod:)`` again.
+        case invalidPhone
+
+        /// The user or the tenant reached the limit of messages the server sends to enroll a phone.
+        ///
+        /// Wait before calling ``EmbeddedAuth/enrollPhone(_:deliveryMethod:)`` again.
+        case tooManyRequests
+
+        /// The push enrollment's QR code expired, or the enrollment was replaced or no longer exists.
+        ///
+        /// The flow is still open and `nextActions` offers the enroll actions again. Call ``EmbeddedAuth/enrollPush()``
+        /// again for a new QR code. Unlike an expired push challenge, which fails with
+        /// ``EmbeddedAuthErrorReason/challengeExpired``, it doesn't end the flow.
+        case enrollmentExpired
 
         #if PASSKEYS_PLATFORM
         /// The passkey couldn't be verified.

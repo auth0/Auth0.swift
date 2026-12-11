@@ -49,8 +49,11 @@ public enum NextAction: Sendable, Equatable {
 
     /// Server expects ``EmbeddedAuth/verifyOob()`` to poll for push notification approval.
     ///
-    /// - Parameter pollInMs: Milliseconds to wait before calling ``EmbeddedAuth/verifyOob()`` again.
-    case verifyOob(pollInMs: Int)
+    /// - Parameters:
+    ///   - pollInMs: Milliseconds to wait before calling ``EmbeddedAuth/verifyOob()`` again.
+    ///   - uri:      The push enrollment URI to show as a QR code for the push app, on every answer while a push is being
+    ///     enrolled. `nil` for a push challenge. It is a secret: don't log it.
+    case verifyOob(pollInMs: Int, uri: String?)
 
     /// Server expects the user's password via ``EmbeddedAuth/verifyPassword(_:)``.
     case verifyPassword
@@ -58,9 +61,11 @@ public enum NextAction: Sendable, Equatable {
     /// Server expects a recovery code via ``EmbeddedAuth/verifyRecoveryCode(_:)``.
     case verifyRecoveryCode
 
-    /// Server expects ``EmbeddedAuth/confirmRecoveryCode()`` to be called so the user can record their rotated recovery code.
+    /// Server expects ``EmbeddedAuth/confirmRecoveryCode()`` to be called so the user can record their new recovery code.
     ///
-    /// - Parameter newCode: The rotated recovery code the user must record before the flow continues.
+    /// - Parameter newCode: The new recovery code the user must record before the flow continues. It is a rotated code
+    ///   after ``EmbeddedAuth/verifyRecoveryCode(_:)``, and the first one after ``EmbeddedAuth/enrollRecoveryCode()``.
+    ///   It is a secret: don't log it.
     case confirmRecoveryCode(newCode: String)
 
     /// Server offers to register a new user: call ``EmbeddedAuth/signup()`` if the user wants to create an account.
@@ -96,6 +101,43 @@ public enum NextAction: Sendable, Equatable {
     ///     read (the SDK logs a warning), or where `confirmSignup(passkey:)` isn't available: tvOS, watchOS, and iOS
     ///     before 16.6, macOS before 13.5.
     case confirmSignup(password: SignupPassword?, passkey: SignupPasskeyOffer?)
+
+    /// Server offers to set up an authenticator app as a second factor: call ``EmbeddedAuth/enrollTotp()``.
+    ///
+    /// Offered when the user has to enroll a second factor before the sign-in can finish. The server answers with
+    /// ``confirmTotp(totp:)``.
+    case enrollTotp
+
+    /// Server expects the code of the authenticator app via ``EmbeddedAuth/confirmTotp(_:)`` to finish enrolling it.
+    ///
+    /// - Parameter totp: The enrollment URI of the authenticator app, with the values the SDK reads from it. Show
+    ///   ``TotpUri/uri`` as a QR code, or ``TotpUri/secret`` for manual entry, and label the setup screen with
+    ///   ``TotpUri/issuer`` and ``TotpUri/accountName``. It holds a secret and the user's account name: don't log it.
+    case confirmTotp(totp: TotpUri)
+
+    /// Server offers to set up a phone as a second factor: call ``EmbeddedAuth/enrollPhone(_:deliveryMethod:)``.
+    ///
+    /// The server sends a code to the phone. Confirm it with ``EmbeddedAuth/verifyOtp(_:type:)`` and ``OtpType/oob``.
+    ///
+    /// - Parameter deliveryMethods: Delivery methods the user can choose. Methods this SDK version does not recognise
+    ///   are left out, so the list can be empty.
+    case enrollPhone(deliveryMethods: [PhoneDeliveryMethod])
+
+    /// Server offers to set up push notifications as a second factor: call ``EmbeddedAuth/enrollPush()``.
+    ///
+    /// The server answers with ``verifyOob(pollInMs:uri:)``.
+    ///
+    /// - Parameters:
+    ///   - appleAppLink:  App Store link to the push notification app, or `nil` when the server sends none.
+    ///   - googleAppLink: Google Play link to the push notification app, or `nil` when the server sends none.
+    ///   - appName:       Display name of the push notification app, such as `"Auth0 Guardian"` or the custom app the
+    ///     tenant configured, or `nil` when the server sends none.
+    case enrollPush(appleAppLink: String?, googleAppLink: String?, appName: String?)
+
+    /// Server asks the user to get a recovery code: call ``EmbeddedAuth/enrollRecoveryCode()``.
+    ///
+    /// The server answers with ``confirmRecoveryCode(newCode:)``.
+    case enrollRecoveryCode
 
     #if PASSKEYS_PLATFORM
     /// Server offers passkey sign-in: show the system passkey UI built from `options`, then call
@@ -264,7 +306,7 @@ public enum OtpChannel: String, Sendable, CaseIterable {
 
 // MARK: - PhoneDeliveryMethod
 
-/// The delivery method for a phone OTP challenge.
+/// The delivery method of a phone OTP, for a challenge or when enrolling a phone.
 public enum PhoneDeliveryMethod: String, Sendable, Equatable, CaseIterable {
     /// SMS text message.
     case text
@@ -315,6 +357,21 @@ enum EmbeddedAction: String, Sendable, CaseIterable {
 
     /// Confirm the registration and complete the flow.
     case confirmSignup = "action:signup:confirm:v1"
+
+    /// Start enrolling an authenticator app.
+    case enrollTotp = "action:enroll:totp:v1"
+
+    /// Submit the code of the authenticator app being enrolled.
+    case confirmTotp = "action:confirm:totp:v1"
+
+    /// Start enrolling a phone.
+    case enrollPhone = "action:enroll:phone:v1"
+
+    /// Start enrolling push notifications.
+    case enrollPush = "action:enroll:push:v1"
+
+    /// Ask the server for a recovery code.
+    case enrollRecoveryCode = "action:enroll:recovery-code:v1"
 
     #if PASSKEYS_PLATFORM
     /// Submit a passkey assertion to sign the user in.

@@ -4,6 +4,11 @@ import Foundation
 public struct EmbeddedAuthError: Auth0APIError, @unchecked Sendable {
 
     /// Raw error values from the JSON response (or empty for bare HTTP errors).
+    ///
+    /// - Important: It can hold secrets: the `next` entries carry the `uri` of an authenticator app or a push enrollment
+    ///   and the `new_code` of a recovery code, and the response has the `auth_session` of the flow. The SDK leaves them
+    ///   out of its own logs, and ``reason`` and ``NextAction`` print without them, but this dictionary doesn't. Don't log
+    ///   or print it.
     public let info: [String: Any]
 
     /// HTTP status code of the response.
@@ -115,6 +120,12 @@ public extension EmbeddedAuthError {
             return .insufficientAuthorization(reason: .passwordNotAccepted, nextActions: parsedNextActions)
         case (_, "insufficient_authorization", "invalid_password"):
             return .insufficientAuthorization(reason: .invalidPassword, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "invalid_phone"):
+            return .insufficientAuthorization(reason: .invalidPhone, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "too_many_requests"):
+            return .insufficientAuthorization(reason: .tooManyRequests, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "enrollment_expired"):
+            return .insufficientAuthorization(reason: .enrollmentExpired, nextActions: parsedNextActions)
         #if PASSKEYS_PLATFORM
         case (_, "insufficient_authorization", "invalid_passkey"):
             return .insufficientAuthorization(reason: .invalidPasskey, nextActions: parsedNextActions)
@@ -125,6 +136,8 @@ public extension EmbeddedAuthError {
             return .insufficientAuthorization(reason: .none, nextActions: parsedNextActions)
         case (_, "access_denied", "too_many_wrong_otp_attempts"):
             return .tooManyWrongOtpAttempts
+        case (_, "access_denied", "too_many_resend_attempts"):
+            return .tooManyResendAttempts
         case (_, "access_denied", "challenge_expired"):
             return .challengeExpired
         case (_, "access_denied", "authorization_rejected"):
@@ -135,6 +148,8 @@ public extension EmbeddedAuthError {
             return .consentRequired
         case (_, "access_denied", "no_next_steps"):
             return .noNextSteps
+        case (_, "access_denied", "too_many_authenticators"):
+            return .tooManyAuthenticators
         case (_, "access_denied", "password_leaked"):
             return .passwordLeaked
         case (_, "access_denied", _):
@@ -218,7 +233,7 @@ private extension EmbeddedAuthError {
                 return .verifyOTP(channel: channel, identifier: entry["identifier"] as? String)
             case .verifyOob:
                 guard let pollInMs = entry["poll_in_ms"] as? Int else { return nil }
-                return .verifyOob(pollInMs: pollInMs)
+                return .verifyOob(pollInMs: pollInMs, uri: entry["uri"] as? String)
             case .verifyPassword:
                 return .verifyPassword
             case .verifyRecoveryCode:
@@ -233,6 +248,20 @@ private extension EmbeddedAuthError {
                                passkeyRequirement: Self.credentialRequirement(of: "passkey", in: entry))
             case .confirmSignup:
                 return confirmSignupAction(from: entry)
+            case .enrollTotp:
+                return .enrollTotp
+            case .confirmTotp:
+                guard let uri = entry["uri"] as? String else { return nil }
+                return .confirmTotp(totp: TotpUri(parsing: uri))
+            case .enrollPhone:
+                guard let rawMethods = entry["delivery_methods"] as? [String] else { return nil }
+                return .enrollPhone(deliveryMethods: rawMethods.compactMap { PhoneDeliveryMethod(rawValue: $0) })
+            case .enrollPush:
+                return .enrollPush(appleAppLink: entry["apple_app_link"] as? String,
+                                   googleAppLink: entry["google_app_link"] as? String,
+                                   appName: entry["app_name"] as? String)
+            case .enrollRecoveryCode:
+                return .enrollRecoveryCode
             #if PASSKEYS_PLATFORM
             case .verifyPasskey:
                 guard let json = entry["authn_params_public_key"] as? [String: Any],

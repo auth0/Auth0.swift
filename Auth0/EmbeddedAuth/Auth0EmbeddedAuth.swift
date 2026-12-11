@@ -178,6 +178,54 @@ final class Auth0EmbeddedAuth: EmbeddedAuth, @unchecked Sendable {
         return authorizationCodeRequest(body: body, verifier: transactionState?.verifier)
     }
 
+    func enrollTotp() -> Request<Void, EmbeddedAuthError> {
+        guard let authSession = transactionState?.authSession else { return noActiveSession() }
+        return authorizeRequest(body: [
+            "client_id": clientId,
+            "action": EmbeddedAction.enrollTotp.rawValue,
+            "auth_session": authSession
+        ])
+    }
+
+    func confirmTotp(_ otp: String) -> Request<Credentials, EmbeddedAuthError> {
+        guard let authSession = transactionState?.authSession else { return noActiveSession() }
+        return authorizationCodeRequest(body: [
+            "client_id": clientId,
+            "action": EmbeddedAction.confirmTotp.rawValue,
+            "otp": otp,
+            "auth_session": authSession
+        ], verifier: transactionState?.verifier)
+    }
+
+    func enrollPhone(_ phone: String, deliveryMethod: PhoneDeliveryMethod) -> Request<Void, EmbeddedAuthError> {
+        guard let authSession = transactionState?.authSession else { return noActiveSession() }
+        return authorizeRequest(body: [
+            "client_id": clientId,
+            "action": EmbeddedAction.enrollPhone.rawValue,
+            "phone": phone,
+            "delivery_method": deliveryMethod.rawValue,
+            "auth_session": authSession
+        ])
+    }
+
+    func enrollPush() -> Request<Void, EmbeddedAuthError> {
+        guard let authSession = transactionState?.authSession else { return noActiveSession() }
+        return authorizeRequest(body: [
+            "client_id": clientId,
+            "action": EmbeddedAction.enrollPush.rawValue,
+            "auth_session": authSession
+        ])
+    }
+
+    func enrollRecoveryCode() -> Request<Void, EmbeddedAuthError> {
+        guard let authSession = transactionState?.authSession else { return noActiveSession() }
+        return authorizeRequest(body: [
+            "client_id": clientId,
+            "action": EmbeddedAction.enrollRecoveryCode.rawValue,
+            "auth_session": authSession
+        ])
+    }
+
     #if PASSKEYS_PLATFORM
     @available(iOS 16.6, macOS 13.5, visionOS 1.0, *)
     func verifyPasskey(_ passkey: any LoginPasskey) -> Request<Credentials, EmbeddedAuthError> {

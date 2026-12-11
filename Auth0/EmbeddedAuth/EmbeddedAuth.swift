@@ -1,3 +1,5 @@
+// swiftlint:disable file_length
+
 import Foundation
 
 // MARK: - Result alias
@@ -145,7 +147,7 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
 
     /// Requests that the server send a push notification to the user's enrolled device.
     ///
-    /// Poll the result with ``verifyOob()`` at the interval specified by ``NextAction/verifyOob(pollInMs:)``.
+    /// Poll the result with ``verifyOob()`` at the interval specified by ``NextAction/verifyOob(pollInMs:uri:)``.
     ///
     /// Requires an active session.
     ///
@@ -156,8 +158,13 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
 
     /// Polls for push notification approval.
     ///
-    /// Call this method repeatedly at the interval given by ``NextAction/verifyOob(pollInMs:)`` until it returns
-    /// ``Credentials`` (approved) or throws a terminal error (rejected or expired).
+    /// Call this method repeatedly at the interval given by ``NextAction/verifyOob(pollInMs:uri:)`` until it returns
+    /// ``Credentials`` (approved), fails with the next steps in `nextActions`, or throws a terminal error (rejected or
+    /// expired). After a push enrollment, the next step can be ``NextAction/enrollRecoveryCode``.
+    ///
+    /// While a push is being enrolled, a QR code that expired, or an enrollment that was replaced or no longer exists,
+    /// isn't a terminal error: it fails with ``EmbeddedAuthErrorReason/InsufficientAuthorization/enrollmentExpired`` and
+    /// the enroll actions in `nextActions`. Call ``enrollPush()`` again for a new QR code.
     ///
     /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
     ///
@@ -174,7 +181,7 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     /// - Parameter code: The recovery code entered by the user.
     func verifyRecoveryCode(_ code: String) -> Request<Void, EmbeddedAuthError>
 
-    /// Confirms the user has recorded their rotated recovery code and completes the flow.
+    /// Confirms the user has recorded their new recovery code, rotated or issued at enrollment, and completes the flow.
     ///
     /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
     ///
@@ -209,6 +216,71 @@ public protocol EmbeddedAuth: Trackable, Loggable, Sendable {
     ///
     /// - Parameter password: The password entered by the user, or `nil` for none.
     func confirmSignup(password: String?) -> Request<Credentials, EmbeddedAuthError>
+
+    /// Starts setting up an authenticator app as a second factor.
+    ///
+    /// Call this when ``NextAction/enrollTotp`` is among the `nextActions`. The request always fails with
+    /// ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and ``NextAction/confirmTotp(totp:)``
+    /// in `nextActions`. Show its ``TotpUri/uri`` as a QR code, or its ``TotpUri/secret`` for manual entry, then call
+    /// ``confirmTotp(_:)``.
+    ///
+    /// Requires an active session.
+    func enrollTotp() -> Request<Void, EmbeddedAuthError>
+
+    /// Submits the code shown by the authenticator app to finish enrolling it.
+    ///
+    /// Call this when ``NextAction/confirmTotp(totp:)`` is among the `nextActions`.
+    ///
+    /// On success, exchanges the returned authorization code for ``Credentials`` internally and returns them directly.
+    /// If the server also asks for a recovery code, the request instead fails with
+    /// ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and ``NextAction/enrollRecoveryCode``
+    /// in `nextActions`. A wrong code fails with ``EmbeddedAuthErrorReason/InsufficientAuthorization/invalidCode`` and
+    /// the flow stays open. A code that isn't made of the digits 0 to 9 only, such as one with a space, or an empty one
+    /// is a malformed request: it fails with ``EmbeddedAuthErrorReason/invalidRequest`` and the flow ends.
+    ///
+    /// Requires an active session.
+    ///
+    /// - Parameter otp: The code entered by the user, with the digits 0 to 9 only.
+    func confirmTotp(_ otp: String) -> Request<Credentials, EmbeddedAuthError>
+
+    /// Starts setting up a phone as a second factor. The server sends a code to the phone.
+    ///
+    /// Call this when ``NextAction/enrollPhone(deliveryMethods:)`` is among the `nextActions`. The request always fails
+    /// with ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and
+    /// ``NextAction/verifyOTP(channel:identifier:)`` in `nextActions`. Confirm the code with ``verifyOtp(_:type:)`` and
+    /// ``OtpType/oob``.
+    ///
+    /// If the server rejects the number, the request fails with
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/invalidPhone`` and the flow stays open. An empty number is a
+    /// malformed request: it fails with ``EmbeddedAuthErrorReason/invalidRequest`` and the flow ends.
+    ///
+    /// Requires an active session.
+    ///
+    /// - Parameters:
+    ///   - phone:          The phone number to enroll, in international format.
+    ///   - deliveryMethod: Whether to deliver the code by text message or voice call.
+    func enrollPhone(_ phone: String, deliveryMethod: PhoneDeliveryMethod) -> Request<Void, EmbeddedAuthError>
+
+    /// Starts setting up push notifications as a second factor.
+    ///
+    /// Call this when ``NextAction/enrollPush(appleAppLink:googleAppLink:appName:)`` is among the `nextActions`. The request
+    /// always fails with ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and
+    /// ``NextAction/verifyOob(pollInMs:uri:)`` in `nextActions`. Show its `uri` as a QR code for the push app, then
+    /// poll ``verifyOob()``. If the QR code expires first, the poll fails with
+    /// ``EmbeddedAuthErrorReason/InsufficientAuthorization/enrollmentExpired``: call this again for a new one.
+    ///
+    /// Requires an active session.
+    func enrollPush() -> Request<Void, EmbeddedAuthError>
+
+    /// Asks the server for a recovery code.
+    ///
+    /// Call this when ``NextAction/enrollRecoveryCode`` is among the `nextActions`. The request always fails with
+    /// ``EmbeddedAuthErrorReason/insufficientAuthorization(reason:nextActions:)`` and
+    /// ``NextAction/confirmRecoveryCode(newCode:)`` in `nextActions`. Show `newCode` to the user, then call
+    /// ``confirmRecoveryCode()``.
+    ///
+    /// Requires an active session.
+    func enrollRecoveryCode() -> Request<Void, EmbeddedAuthError>
 
     #if PASSKEYS_PLATFORM
     /// Submits a passkey assertion to sign the user in.
@@ -320,6 +392,21 @@ public enum EmbeddedCapability: Sendable, Equatable {
     /// SDK can confirm a sign-up.
     case confirmSignup
 
+    /// SDK can start enrolling an authenticator app.
+    case enrollTotp
+
+    /// SDK can confirm the code of an authenticator app being enrolled.
+    case confirmTotp
+
+    /// SDK can start enrolling a phone.
+    case enrollPhone
+
+    /// SDK can start enrolling push notifications.
+    case enrollPush
+
+    /// SDK can ask the server for a recovery code.
+    case enrollRecoveryCode
+
     #if PASSKEYS_PLATFORM
     /// SDK can verify a passkey.
     ///
@@ -340,7 +427,8 @@ public enum EmbeddedCapability: Sendable, Equatable {
             .challengeEmail, .challengePhone, .challengePush,
             .verifyOTP, .verifyOob, .verifyPassword,
             .verifyRecoveryCode, .confirmRecoveryCode,
-            .signup, .confirmSignup
+            .signup, .confirmSignup,
+            .enrollTotp, .confirmTotp, .enrollPhone, .enrollPush, .enrollRecoveryCode
         ]
         #if PASSKEYS_PLATFORM
         if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) {
@@ -365,6 +453,11 @@ public enum EmbeddedCapability: Sendable, Equatable {
         case .confirmRecoveryCode: return .confirmRecoveryCode
         case .signup:              return .signup
         case .confirmSignup:       return .confirmSignup
+        case .enrollTotp:          return .enrollTotp
+        case .confirmTotp:         return .confirmTotp
+        case .enrollPhone:         return .enrollPhone
+        case .enrollPush:          return .enrollPush
+        case .enrollRecoveryCode:  return .enrollRecoveryCode
         #if PASSKEYS_PLATFORM
         case .verifyPasskey:       return .verifyPasskey
         #endif
