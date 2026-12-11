@@ -104,7 +104,29 @@ public protocol MyAccount: MyAccountClient {
     /// My Account API sub-client for managing the current user's authentication methods.
     var authenticationMethods: MyAccountAuthenticationMethods { get }
 
+    #if WEB_AUTH_PLATFORM
+    /// My Account API sub-client for managing the current user's consent signing keys.
+    ///
+    /// Conforming types get a default implementation that uses `URLSession.shared`.
+    var consentSigningKeys: MyAccountConsentSigningKeys { get }
+    #endif
+
     /// Currently supported version of the My Account API.
     static var apiVersion: String { get }
 
 }
+
+#if WEB_AUTH_PLATFORM
+public extension MyAccount {
+
+    var consentSigningKeys: MyAccountConsentSigningKeys {
+        return Auth0MyAccountConsentSigningKeys(token: token,
+                                                url: url,
+                                                session: .shared,
+                                                auth0ClientInfo: auth0ClientInfo,
+                                                logger: logger,
+                                                dpop: dpop)
+    }
+
+}
+#endif

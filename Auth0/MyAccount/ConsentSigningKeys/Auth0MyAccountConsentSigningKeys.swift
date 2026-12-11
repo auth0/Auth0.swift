@@ -1,0 +1,146 @@
+#if WEB_AUTH_PLATFORM
+import Foundation
+
+struct Auth0MyAccountConsentSigningKeys: MyAccountConsentSigningKeys {
+
+    let url: URL
+    let session: URLSession
+    let token: String
+    let environment: ConsentSigningEnvironment
+
+    var auth0ClientInfo: Auth0ClientInfo
+    var logger: Logger?
+    var dpop: DPoP?
+
+    init(token: String,
+         url: URL,
+         session: URLSession = .shared,
+         auth0ClientInfo: Auth0ClientInfo = Auth0ClientInfo(),
+         logger: Logger? = nil,
+         dpop: DPoP? = nil,
+         environment: ConsentSigningEnvironment = .live) {
+        self.token = token
+        self.url = url
+        self.session = session
+        self.auth0ClientInfo = auth0ClientInfo
+        self.logger = logger
+        self.dpop = dpop
+        self.environment = environment
+    }
+
+    // MARK: - Register
+
+    func registerKey(_ key: ConsentSigningKey,
+                     deviceIdentifier: String) -> any Requestable<RegisteredConsentSigningKey, MyAccountError> {
+        let payload: [String: Any] = ["jwk": ConsentSigningKeyJWK(from: key.publicKey).jsonObject,
+                                      "device_identifier": deviceIdentifier]
+        let validator = RegisterConsentSigningKeyValidator(token: token, url: url, key: key, environment: environment)
+        let token = self.token
+        let url = self.url
+        let environment = self.environment
+        let label = key.label
+        let thumbprint = ECPublicKey(from: key.publicKey).thumbprint()
+
+        return Request(session: session,
+                       url: self.url.appending("consent-signing-keys"),
+                       method: "POST",
+                       requestValidator: [validator],
+                       handle: { @Sendable result, callback in
+                           myAcccountDecodable(result: result) { (decoded: Result<RegisteredConsentSigningKey, MyAccountError>) in
+                               guard case .success(let registered) = decoded else { return callback(decoded) }
+                               do throws(ConsentSigningError) {
+                                   let owner = try KeyOwner(token: token, url: url)
+                                   let metadata = ConsentKeyMetadataStore.Metadata(kid: registered.kid,
+                                                                                    domain: owner.domain,
+                                                                                    sub: owner.sub,
+                                                                                    thumbprint: thumbprint,
+                                                                                    expiresAt: registered.expiresAt)
+                                   try environment.metadataStore.save(metadata, forLabel: label)
+                                   callback(.success(registered))
+                               } catch {
+                                   let message = "The key was registered with Auth0 as \(registered.kid), but storing " +
+                                       "its registration on this device failed."
+                                   callback(.failure(MyAccountError(cause: ConsentSigningError(
+                                       code: .keychainOperationFailed(message),
+                                       cause: error))))
+                               }
+                           }
+                       },
+                       parameters: payload,
+                       headers: defaultHeaders,
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo,
+                       dpop: self.dpop)
+    }
+
+    // MARK: - Get
+
+    func getKeys() -> any Requestable<[RegisteredConsentSigningKey], MyAccountError> {
+        return Request(session: session,
+                       url: url.appending("consent-signing-keys"),
+                       method: "GET",
+                       handle: { @Sendable result, callback in getConsentSigningKeysDecodable(from: result, callback: callback) },
+                       headers: defaultHeaders,
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo,
+                       dpop: self.dpop)
+    }
+
+    func getKey(by kid: String) -> any Requestable<RegisteredConsentSigningKey, MyAccountError> {
+        return Request(session: session,
+                       url: url.appending("consent-signing-keys").appending(kid),
+                       method: "GET",
+                       handle: { @Sendable result, callback in myAcccountDecodable(result: result, callback: callback) },
+                       headers: defaultHeaders,
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo,
+                       dpop: self.dpop)
+    }
+
+    // MARK: - Delete
+
+    func deleteKey(by kid: String) -> any Requestable<Void, MyAccountError> {
+        let token = self.token
+        let url = self.url
+        let environment = self.environment
+
+        return Request(session: session,
+                       url: self.url.appending("consent-signing-keys").appending(kid),
+                       method: "DELETE",
+                       requestValidator: [DeleteConsentSigningKeyValidator(token: token, url: url)],
+                       handle: { @Sendable result, callback in
+                           myAccountDecodableNoBody(from: result) { deleted in
+                               guard case .success = deleted else { return callback(deleted) }
+                               do throws(ConsentSigningError) {
+                                   try Self.removeLocalKey(kid: kid, token: token, url: url, environment: environment)
+                                   callback(.success(()))
+                               } catch {
+                                   let message = "The key \(kid) was deleted from Auth0, but removing it from this " +
+                                       "device failed. Call ConsentSigningKey.delete(label:)."
+                                   callback(.failure(MyAccountError(cause: ConsentSigningError(
+                                       code: .keychainOperationFailed(message),
+                                       cause: error))))
+                               }
+                           }
+                       },
+                       headers: defaultHeaders,
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo,
+                       dpop: self.dpop)
+    }
+
+    // Removes the key on this device only if it is the one registered as `kid` by the same user and domain.
+    private static func removeLocalKey(kid: String,
+                                       token: String,
+                                       url: URL,
+                                       environment: ConsentSigningEnvironment) throws(ConsentSigningError) {
+        let owner = try KeyOwner(token: token, url: url)
+        guard let label = try environment.metadataStore.label(forKid: kid),
+              let metadata = try environment.metadataStore.metadata(forLabel: label),
+              metadata.kid == kid,
+              owner.owns(metadata) else { return }
+        try ConsentSigningKey.delete(label: label, environment: environment)
+    }
+
+}
+#endif
