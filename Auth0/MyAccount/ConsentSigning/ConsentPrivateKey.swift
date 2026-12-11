@@ -1,0 +1,147 @@
+#if WEB_AUTH_PLATFORM
+import Foundation
+import CryptoKit
+@preconcurrency import LocalAuthentication
+
+// A private key that can sign a consent. The production implementation is backed by the Secure Enclave. Tests inject
+// their own implementation.
+protocol ConsentPrivateKey: Sendable {
+    var publicKey: P256.Signing.PublicKey { get }
+    var dataRepresentation: Data { get }
+
+    /// Signs `data` and returns the raw `r || s` signature. The user is asked to authenticate, with `reason` as the
+    /// prompt text.
+    func signature(for data: Data, reason: String) throws(ConsentSigningError) -> Data
+}
+
+protocol ConsentKeyProvider: Sendable {
+    var isAvailable: Bool { get }
+    func checkCanUse(_ protection: ConsentSigningProtection) throws(ConsentSigningError)
+    func generate(_ protection: ConsentSigningProtection) throws(ConsentSigningError) -> ConsentPrivateKey
+    func restore(_ data: Data) throws(ConsentSigningError) -> ConsentPrivateKey
+}
+
+// MARK: - Secure Enclave
+
+struct SecureEnclaveConsentKeyProvider: ConsentKeyProvider {
+
+    var isAvailable: Bool { SecureEnclave.isAvailable }
+
+    func checkCanUse(_ protection: ConsentSigningProtection) throws(ConsentSigningError) {
+        let context = LAContext()
+        var error: NSError?
+        let policy: LAPolicy = protection == .biometric ? .deviceOwnerAuthenticationWithBiometrics
+                                                        : .deviceOwnerAuthentication
+
+        guard !context.canEvaluatePolicy(policy, error: &error) else { return }
+
+        guard protection == .biometric else {
+            throw ConsentSigningError(code: .passcodeNotSet, cause: error)
+        }
+        let code = ConsentSigningError.laError(in: error).flatMap { LAError.Code(rawValue: $0.code) }
+        switch code {
+        case .passcodeNotSet: throw ConsentSigningError(code: .passcodeNotSet, cause: error)
+        case .biometryLockout: return // The key can be created, the user can unlock biometrics later.
+        default: throw ConsentSigningError(code: .biometricUnavailable, cause: error)
+        }
+    }
+
+    func generate(_ protection: ConsentSigningProtection) throws(ConsentSigningError) -> ConsentPrivateKey {
+        var accessError: Unmanaged<CFError>?
+        guard let accessControl = SecAccessControlCreateWithFlags(nil,
+                                                                  kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+                                                                  protection.accessControlFlags,
+                                                                  &accessError) else {
+            let message = "Unable to create the access control for the key."
+            throw ConsentSigningError(code: .cryptoOperationFailed(message), cause: accessError?.takeRetainedValue())
+        }
+
+        do {
+            let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: accessControl)
+            return SecureEnclaveConsentPrivateKey(dataRepresentation: key.dataRepresentation,
+                                                  publicKey: key.publicKey)
+        } catch {
+            let message = "Unable to create a key in the Secure Enclave."
+            throw ConsentSigningError(code: .cryptoOperationFailed(message), cause: error)
+        }
+    }
+
+    func restore(_ data: Data) throws(ConsentSigningError) -> ConsentPrivateKey {
+        do {
+            let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: data)
+            return SecureEnclaveConsentPrivateKey(dataRepresentation: data, publicKey: key.publicKey)
+        } catch {
+            let message = "Unable to recreate the Secure Enclave key."
+            throw ConsentSigningError(code: .cryptoOperationFailed(message), cause: error)
+        }
+    }
+
+}
+
+struct SecureEnclaveConsentPrivateKey: ConsentPrivateKey {
+
+    let dataRepresentation: Data
+    let publicKey: P256.Signing.PublicKey
+
+    func signature(for data: Data, reason: String) throws(ConsentSigningError) -> Data {
+        do {
+            let context = LAContext()
+            context.localizedReason = reason
+            context.localizedFallbackTitle = ""
+            let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: dataRepresentation,
+                                                                authenticationContext: context)
+            return try key.signature(for: data).rawRepresentation
+        } catch {
+            throw ConsentSigningError.mapSigningError(error)
+        }
+    }
+
+}
+
+// MARK: - Error mapping
+
+extension ConsentSigningError {
+
+    /// Finds an `LAError` in `error` or in its underlying errors. CryptoKit can wrap the original error.
+    static func laError(in error: Error?) -> NSError? {
+        var current = error as NSError?
+        while let nsError = current {
+            if nsError.domain == LAError.errorDomain { return nsError }
+            current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return nil
+    }
+
+    /// Maps an error raised while signing to a ``ConsentSigningError``. The original error is kept as the cause.
+    static func mapSigningError(_ error: Error) -> ConsentSigningError {
+        if let error = error as? ConsentSigningError { return error }
+
+        if let nsError = laError(in: error), let code = LAError.Code(rawValue: nsError.code) {
+            switch code {
+            case .userCancel, .appCancel, .systemCancel, .userFallback, .authenticationFailed:
+                return ConsentSigningError(code: .signingCancelled, cause: error)
+            case .biometryLockout:
+                return ConsentSigningError(code: .lockedOut, cause: error)
+            case .biometryNotAvailable, .biometryNotEnrolled:
+                return ConsentSigningError(code: .biometricUnavailable, cause: error)
+            case .passcodeNotSet:
+                return ConsentSigningError(code: .passcodeNotSet, cause: error)
+            default:
+                break
+            }
+        }
+
+        // Best effort: a missing keychain item, a token error or an invalid key most likely means the key was
+        // invalidated, for example after a biometric enrollment change. Needs confirming on a device.
+        let nsError = error as NSError
+        if nsError.domain == "CryptoTokenKit"
+            || (nsError.domain == NSOSStatusErrorDomain && nsError.code == Int(errSecItemNotFound))
+            || String(describing: error).lowercased().contains("invalid key") {
+            return ConsentSigningError(code: .keyInvalidated, cause: error)
+        }
+
+        return ConsentSigningError(code: .cryptoOperationFailed("Unable to sign the consent."), cause: error)
+    }
+
+}
+#endif

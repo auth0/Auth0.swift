@@ -70,6 +70,7 @@ Each feature lives in its own file under [`examples/`](examples).
 - [Delete an authentication method](examples/my-account-api.md#delete-an-authentication-method)
 - [Get the user profile [Beta]](examples/my-account-api.md#get-the-user-profile-beta)
 - [Update the user profile [Beta]](examples/my-account-api.md#update-the-user-profile-beta)
+- [Consent signing key on this device [Early Access]](examples/my-account-api.md#consent-signing-key-on-this-device-early-access)
 - [My Account API client errors](examples/my-account-api.md#my-account-api-client-errors)
 
 ## [Logging](examples/logging.md)
