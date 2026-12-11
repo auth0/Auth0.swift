@@ -878,6 +878,74 @@
 		7BE9CBD8973AFED9AF4EC8E6 /* ConsentSignatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536331FDD2E6DBE9552B66B1 /* ConsentSignatureTests.swift */; };
 		1B9ED3B362AEF7DCB53EC653 /* ConsentSignatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536331FDD2E6DBE9552B66B1 /* ConsentSignatureTests.swift */; };
 		A60B4A4F0D67CEDD6731925C /* ConsentSignatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536331FDD2E6DBE9552B66B1 /* ConsentSignatureTests.swift */; };
+		01509AB7F7EF7683BD9D5FEA /* ConsentSigningKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE513362B0EDE696BA5D4E46 /* ConsentSigningKeyTests.swift */; };
+		0246255E2FB806727922F7CD /* ConsentJWS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */; };
+		03CD11204265311631F74A33 /* ConsentKeyMetadataStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2B56C6EC6108862F9A2953 /* ConsentKeyMetadataStoreTests.swift */; };
+		08F02679AF2DDEE168000CDA /* ConsentKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */; };
+		0ABD62A25D83267F1FBE5457 /* ConsentSigningError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */; };
+		16E24417E944823CE23F0DB2 /* ConsentPrivateKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */; };
+		1DFD9ECC19380EA4EAB62345 /* ConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */; };
+		2542E030AB6214BBECD9E56B /* ConsentSigningKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE513362B0EDE696BA5D4E46 /* ConsentSigningKeyTests.swift */; };
+		25653F21B5B12BBC56121801 /* ConsentSigningErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */; };
+		25C0B792EB8629BF5E9D5E92 /* ConsentKeyStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18796E33E0EF4732790E5419 /* ConsentKeyStoreTests.swift */; };
+		2AC58F47942350526634BF7F /* ConsentPrivateKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */; };
+		311265D68660FF09BEBA2B9B /* ConsentSigningError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */; };
+		34063149C680E56A3DC50D9D /* ConsentJWSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D331F9842C8D98F3D9A14D8 /* ConsentJWSTests.swift */; };
+		37125FACBFE3F69B5FE87778 /* ConsentKeyMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */; };
+		38FFB973906E2089641211F0 /* ConsentSigningError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */; };
+		39CD639CBD8EB3D227FCC93F /* ConsentKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */; };
+		39CFE915B0EBBE2688C184DB /* ConsentSigningProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */; };
+		39E08D7331F3033843ABEE75 /* ConsentKeyStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18796E33E0EF4732790E5419 /* ConsentKeyStoreTests.swift */; };
+		4AF62322E5C66A77D68F830F /* ConsentSigningErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */; };
+		5ED5A2401D0966AB711DA6A6 /* ConsentJWS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */; };
+		628E03B6E02F0498CDF93B64 /* ConsentSigningEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */; };
+		66FE9239B91FD3B1FEEA1EC0 /* ConsentJWS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */; };
+		71D2C60DB81A8856C0E2450F /* ConsentSigningError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */; };
+		75901063F81CD29F7893FE0E /* ConsentSigningTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6534E182429D2CA1EE567677 /* ConsentSigningTestDoubles.swift */; };
+		759AB3004D9F81CF21BA53D3 /* ConsentKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */; };
+		7647CB5482035C82B89A45F5 /* ConsentPrivateKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */; };
+		766D5ED88E177234D0861D60 /* ConsentSigningTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6534E182429D2CA1EE567677 /* ConsentSigningTestDoubles.swift */; };
+		7E663B4F5D90F4D6472B7B9F /* ConsentKeyMetadataStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2B56C6EC6108862F9A2953 /* ConsentKeyMetadataStoreTests.swift */; };
+		800E36E2393C702174F9AF0E /* ConsentPrivateKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */; };
+		808A68403E7E3AA83A8ED701 /* ConsentSigningProtectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBAAA511CCD8FDF37AE7221 /* ConsentSigningProtectionTests.swift */; };
+		80B933F9A3BDAC18EA901EC2 /* ConsentJWS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */; };
+		835E1A90F7655954CA1D1F2E /* ConsentKeyMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */; };
+		8C3D9815D9479E0AA5930C4B /* ConsentKeyMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */; };
+		8DB8012C428A1E704206409C /* ConsentSigningProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */; };
+		8EB8236DE9C43C9D1D0B5F18 /* ConsentSigningKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE513362B0EDE696BA5D4E46 /* ConsentSigningKeyTests.swift */; };
+		8EC9066D448E3FD2DF777992 /* ConsentKeyStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18796E33E0EF4732790E5419 /* ConsentKeyStoreTests.swift */; };
+		8F8565DC2D63621DE9056104 /* ConsentSigningTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6534E182429D2CA1EE567677 /* ConsentSigningTestDoubles.swift */; };
+		9041CB976B44C788EF4813A8 /* ConsentSigningProtectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBAAA511CCD8FDF37AE7221 /* ConsentSigningProtectionTests.swift */; };
+		98A8E84605849BB679FC1FDA /* ConsentPrivateKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */; };
+		9B475309D9ABA042D57B13B1 /* ConsentSigningProtectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBAAA511CCD8FDF37AE7221 /* ConsentSigningProtectionTests.swift */; };
+		9D8173011FE2FF83144B41E9 /* ConsentJWS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */; };
+		A29A2C4386678FFC5EDDFCB4 /* ConsentSigningEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */; };
+		A65D46D3F8FCD14CEBCC6EEF /* ConsentKeyStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18796E33E0EF4732790E5419 /* ConsentKeyStoreTests.swift */; };
+		A70CF59D278BCD0909A6BBD4 /* ConsentKeyMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */; };
+		A8D17A8A9550B85738C34FFF /* ConsentJWSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D331F9842C8D98F3D9A14D8 /* ConsentJWSTests.swift */; };
+		ACDC81D7AC0CAB28EFAA3BA6 /* ConsentSigningProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */; };
+		AF55DD1D279177C5B45CDC2C /* ConsentSigningProtectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBAAA511CCD8FDF37AE7221 /* ConsentSigningProtectionTests.swift */; };
+		B3AC261E51C61A658AE6DE6C /* ConsentSigningProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */; };
+		B52155B1401CD8BB763F1A05 /* ConsentJWSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D331F9842C8D98F3D9A14D8 /* ConsentJWSTests.swift */; };
+		BC21543816D1449405563129 /* ConsentKeyMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */; };
+		C2A9F83F5CCCCDF2625B3CBE /* ConsentKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */; };
+		CAD2D22C616A7D90FF08D9B1 /* ConsentSigningEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */; };
+		CDFC6E1943D05135DA7325B1 /* ConsentJWSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D331F9842C8D98F3D9A14D8 /* ConsentJWSTests.swift */; };
+		CF51BE8678427818C99AD5CF /* ConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */; };
+		CFDFDB8F824710D3CCA118F9 /* ConsentKeyMetadataStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2B56C6EC6108862F9A2953 /* ConsentKeyMetadataStoreTests.swift */; };
+		D4BDD8D1CAE6F37D43C9681A /* ConsentSigningError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */; };
+		DA7956636FF5204D2D7D370F /* ConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */; };
+		DAAA37C78E752499ECF9D101 /* ConsentSigningKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE513362B0EDE696BA5D4E46 /* ConsentSigningKeyTests.swift */; };
+		DCFBAA9568B302D8D88E5069 /* ConsentSigningTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6534E182429D2CA1EE567677 /* ConsentSigningTestDoubles.swift */; };
+		DEC091485606E1363DDE45F6 /* ConsentSigningEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */; };
+		E003008A8ABEAA23678921E9 /* ConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */; };
+		E141700B940772E734AF9849 /* ConsentSigningProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */; };
+		E26215571C79C7E78F396ED8 /* ConsentKeyMetadataStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2B56C6EC6108862F9A2953 /* ConsentKeyMetadataStoreTests.swift */; };
+		E2CAD410B38A98F314BAF8A6 /* ConsentSigningEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */; };
+		E318E0091E03BABEB73651BA /* ConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */; };
+		E339FF9F8551260AE720E314 /* ConsentSigningErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */; };
+		F4E7895C2F256F67C0A4ED8C /* ConsentKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */; };
+		F70D387CE20BCB728B51C78A /* ConsentSigningErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1269,6 +1337,21 @@
 		EE38A8EEF934698B850E7774 /* ConsentDecisionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentDecisionTests.swift; sourceTree = "<group>"; };
 		BBFA6C48068A44DFD02DF7F5 /* RegisteredConsentSigningKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisteredConsentSigningKeyTests.swift; sourceTree = "<group>"; };
 		536331FDD2E6DBE9552B66B1 /* ConsentSignatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentSignatureTests.swift; sourceTree = "<group>"; };
+		0D331F9842C8D98F3D9A14D8 /* ConsentJWSTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentJWSTests.swift; sourceTree = "<group>"; };
+		18796E33E0EF4732790E5419 /* ConsentKeyStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentKeyStoreTests.swift; sourceTree = "<group>"; };
+		2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningEnvironment.swift; sourceTree = "<group>"; };
+		31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningErrorTests.swift; sourceTree = "<group>"; };
+		45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningKey.swift; sourceTree = "<group>"; };
+		49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentKeyStore.swift; sourceTree = "<group>"; };
+		6534E182429D2CA1EE567677 /* ConsentSigningTestDoubles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningTestDoubles.swift; sourceTree = "<group>"; };
+		7DBAAA511CCD8FDF37AE7221 /* ConsentSigningProtectionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningProtectionTests.swift; sourceTree = "<group>"; };
+		8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentKeyMetadataStore.swift; sourceTree = "<group>"; };
+		8F2B56C6EC6108862F9A2953 /* ConsentKeyMetadataStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentKeyMetadataStoreTests.swift; sourceTree = "<group>"; };
+		8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentJWS.swift; sourceTree = "<group>"; };
+		A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningError.swift; sourceTree = "<group>"; };
+		AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentPrivateKey.swift; sourceTree = "<group>"; };
+		C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningProtection.swift; sourceTree = "<group>"; };
+		DE513362B0EDE696BA5D4E46 /* ConsentSigningKeyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConsentSigningKeyTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -1525,6 +1608,7 @@
 				5C1574442DD5083400BF9373 /* MyAccountSpec.swift */,
 				F3D84DEFE691A74180C96E5B /* Consents */,
 				97D57F34EEF6CC818F774C1E /* Profile */,
+				5126A39E551F7895E60D3F86 /* ConsentSigning */,
 			);
 			path = MyAccount;
 			sourceTree = "<group>";
@@ -1549,6 +1633,7 @@
 				5CDF674D2DD3DB4E00A9B513 /* MyAccountHandlers.swift */,
 				CA452AC6DB53E1C10D6D7F5F /* Consents */,
 				6A7DA8C3D37F5F75A1160EB4 /* Profile */,
+				B150C13D0BCF2264C5B5F0FA /* ConsentSigning */,
 			);
 			path = MyAccount;
 			sourceTree = "<group>";
@@ -2051,6 +2136,37 @@
 			);
 			name = Consents;
 			path = Consents;
+			sourceTree = "<group>";
+		};
+		5126A39E551F7895E60D3F86 /* ConsentSigning */ = {
+			isa = PBXGroup;
+			children = (
+				6534E182429D2CA1EE567677 /* ConsentSigningTestDoubles.swift */,
+				DE513362B0EDE696BA5D4E46 /* ConsentSigningKeyTests.swift */,
+				0D331F9842C8D98F3D9A14D8 /* ConsentJWSTests.swift */,
+				31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */,
+				7DBAAA511CCD8FDF37AE7221 /* ConsentSigningProtectionTests.swift */,
+				18796E33E0EF4732790E5419 /* ConsentKeyStoreTests.swift */,
+				8F2B56C6EC6108862F9A2953 /* ConsentKeyMetadataStoreTests.swift */,
+			);
+			name = ConsentSigning;
+			path = ConsentSigning;
+			sourceTree = "<group>";
+		};
+		B150C13D0BCF2264C5B5F0FA /* ConsentSigning */ = {
+			isa = PBXGroup;
+			children = (
+				45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */,
+				C4AD9BD40CAF245E7F49156E /* ConsentSigningProtection.swift */,
+				A326804C3EF7468A0E51DB38 /* ConsentSigningError.swift */,
+				8F83AE982D5F15A3AB01EF78 /* ConsentJWS.swift */,
+				AD1E6A77E38E000A0178AEA5 /* ConsentPrivateKey.swift */,
+				49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */,
+				8A5EF20FF28714AD5542E5C2 /* ConsentKeyMetadataStore.swift */,
+				2F58379538711F9D3562F38F /* ConsentSigningEnvironment.swift */,
+			);
+			name = ConsentSigning;
+			path = ConsentSigning;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -2928,6 +3044,14 @@
 				1E3D911A91BA0483E917C789 /* RegisteredConsentSigningKey.swift in Sources */,
 				52119DC9F3211982385CBC6E /* GetUserProfileOptions.swift in Sources */,
 				1D38924484DF235376A1531C /* UpdateUserProfileRequest.swift in Sources */,
+				E003008A8ABEAA23678921E9 /* ConsentSigningKey.swift in Sources */,
+				ACDC81D7AC0CAB28EFAA3BA6 /* ConsentSigningProtection.swift in Sources */,
+				D4BDD8D1CAE6F37D43C9681A /* ConsentSigningError.swift in Sources */,
+				9D8173011FE2FF83144B41E9 /* ConsentJWS.swift in Sources */,
+				98A8E84605849BB679FC1FDA /* ConsentPrivateKey.swift in Sources */,
+				08F02679AF2DDEE168000CDA /* ConsentKeyStore.swift in Sources */,
+				8C3D9815D9479E0AA5930C4B /* ConsentKeyMetadataStore.swift in Sources */,
+				628E03B6E02F0498CDF93B64 /* ConsentSigningEnvironment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3065,6 +3189,14 @@
 				E16922BE2A32FD1E8F63D0A1 /* RegisteredConsentSigningKey.swift in Sources */,
 				8D5C94299C15057CD13E57D7 /* GetUserProfileOptions.swift in Sources */,
 				A4FB29CA5398339FCF7DF912 /* UpdateUserProfileRequest.swift in Sources */,
+				E318E0091E03BABEB73651BA /* ConsentSigningKey.swift in Sources */,
+				8DB8012C428A1E704206409C /* ConsentSigningProtection.swift in Sources */,
+				38FFB973906E2089641211F0 /* ConsentSigningError.swift in Sources */,
+				66FE9239B91FD3B1FEEA1EC0 /* ConsentJWS.swift in Sources */,
+				2AC58F47942350526634BF7F /* ConsentPrivateKey.swift in Sources */,
+				759AB3004D9F81CF21BA53D3 /* ConsentKeyStore.swift in Sources */,
+				835E1A90F7655954CA1D1F2E /* ConsentKeyMetadataStore.swift in Sources */,
+				A29A2C4386678FFC5EDDFCB4 /* ConsentSigningEnvironment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3139,6 +3271,13 @@
 				401149FB157DD786E4E03F2E /* RegisteredConsentSigningKeyTests.swift in Sources */,
 				83175DF467ED5372C9F54789 /* ConsentSignatureTests.swift in Sources */,
 				84004DDC04E4A86673CA32C6 /* MyAccountUpdateProfileSpec.swift in Sources */,
+				75901063F81CD29F7893FE0E /* ConsentSigningTestDoubles.swift in Sources */,
+				DAAA37C78E752499ECF9D101 /* ConsentSigningKeyTests.swift in Sources */,
+				B52155B1401CD8BB763F1A05 /* ConsentJWSTests.swift in Sources */,
+				4AF62322E5C66A77D68F830F /* ConsentSigningErrorTests.swift in Sources */,
+				AF55DD1D279177C5B45CDC2C /* ConsentSigningProtectionTests.swift in Sources */,
+				25C0B792EB8629BF5E9D5E92 /* ConsentKeyStoreTests.swift in Sources */,
+				7E663B4F5D90F4D6472B7B9F /* ConsentKeyMetadataStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3211,6 +3350,13 @@
 				C48556EAE37EC405313C2941 /* RegisteredConsentSigningKeyTests.swift in Sources */,
 				7BE9CBD8973AFED9AF4EC8E6 /* ConsentSignatureTests.swift in Sources */,
 				B323251F65F771D0A3E2E05C /* MyAccountUpdateProfileSpec.swift in Sources */,
+				8F8565DC2D63621DE9056104 /* ConsentSigningTestDoubles.swift in Sources */,
+				2542E030AB6214BBECD9E56B /* ConsentSigningKeyTests.swift in Sources */,
+				CDFC6E1943D05135DA7325B1 /* ConsentJWSTests.swift in Sources */,
+				25653F21B5B12BBC56121801 /* ConsentSigningErrorTests.swift in Sources */,
+				9B475309D9ABA042D57B13B1 /* ConsentSigningProtectionTests.swift in Sources */,
+				A65D46D3F8FCD14CEBCC6EEF /* ConsentKeyStoreTests.swift in Sources */,
+				CFDFDB8F824710D3CCA118F9 /* ConsentKeyMetadataStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3318,6 +3464,14 @@
 				E0FF784139E64BEFDA748BB6 /* RegisteredConsentSigningKey.swift in Sources */,
 				44DB4E4041E0D3BF03055554 /* GetUserProfileOptions.swift in Sources */,
 				85838ADC61B05DE9A1E8A58D /* UpdateUserProfileRequest.swift in Sources */,
+				1DFD9ECC19380EA4EAB62345 /* ConsentSigningKey.swift in Sources */,
+				E141700B940772E734AF9849 /* ConsentSigningProtection.swift in Sources */,
+				0ABD62A25D83267F1FBE5457 /* ConsentSigningError.swift in Sources */,
+				80B933F9A3BDAC18EA901EC2 /* ConsentJWS.swift in Sources */,
+				16E24417E944823CE23F0DB2 /* ConsentPrivateKey.swift in Sources */,
+				F4E7895C2F256F67C0A4ED8C /* ConsentKeyStore.swift in Sources */,
+				BC21543816D1449405563129 /* ConsentKeyMetadataStore.swift in Sources */,
+				CAD2D22C616A7D90FF08D9B1 /* ConsentSigningEnvironment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3425,6 +3579,14 @@
 				B9486D507A99473F67D270A0 /* RegisteredConsentSigningKey.swift in Sources */,
 				D404A7D787346B56E96B291E /* GetUserProfileOptions.swift in Sources */,
 				3B089409B59588F1B4DE92AD /* UpdateUserProfileRequest.swift in Sources */,
+				DA7956636FF5204D2D7D370F /* ConsentSigningKey.swift in Sources */,
+				39CFE915B0EBBE2688C184DB /* ConsentSigningProtection.swift in Sources */,
+				71D2C60DB81A8856C0E2450F /* ConsentSigningError.swift in Sources */,
+				5ED5A2401D0966AB711DA6A6 /* ConsentJWS.swift in Sources */,
+				800E36E2393C702174F9AF0E /* ConsentPrivateKey.swift in Sources */,
+				C2A9F83F5CCCCDF2625B3CBE /* ConsentKeyStore.swift in Sources */,
+				A70CF59D278BCD0909A6BBD4 /* ConsentKeyMetadataStore.swift in Sources */,
+				DEC091485606E1363DDE45F6 /* ConsentSigningEnvironment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3469,6 +3631,13 @@
 				A198A097A07AF435B123D672 /* RegisteredConsentSigningKeyTests.swift in Sources */,
 				1B9ED3B362AEF7DCB53EC653 /* ConsentSignatureTests.swift in Sources */,
 				1C3005E3B70A3F6A5C356A67 /* MyAccountUpdateProfileSpec.swift in Sources */,
+				766D5ED88E177234D0861D60 /* ConsentSigningTestDoubles.swift in Sources */,
+				01509AB7F7EF7683BD9D5FEA /* ConsentSigningKeyTests.swift in Sources */,
+				34063149C680E56A3DC50D9D /* ConsentJWSTests.swift in Sources */,
+				E339FF9F8551260AE720E314 /* ConsentSigningErrorTests.swift in Sources */,
+				9041CB976B44C788EF4813A8 /* ConsentSigningProtectionTests.swift in Sources */,
+				8EC9066D448E3FD2DF777992 /* ConsentKeyStoreTests.swift in Sources */,
+				E26215571C79C7E78F396ED8 /* ConsentKeyMetadataStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3619,6 +3788,14 @@
 				530C38D7B75EA8520231B3B5 /* RegisteredConsentSigningKey.swift in Sources */,
 				27DDFD2E62E8525AC8C62F97 /* GetUserProfileOptions.swift in Sources */,
 				80947CD7E303E5B485403511 /* UpdateUserProfileRequest.swift in Sources */,
+				CF51BE8678427818C99AD5CF /* ConsentSigningKey.swift in Sources */,
+				B3AC261E51C61A658AE6DE6C /* ConsentSigningProtection.swift in Sources */,
+				311265D68660FF09BEBA2B9B /* ConsentSigningError.swift in Sources */,
+				0246255E2FB806727922F7CD /* ConsentJWS.swift in Sources */,
+				7647CB5482035C82B89A45F5 /* ConsentPrivateKey.swift in Sources */,
+				39CD639CBD8EB3D227FCC93F /* ConsentKeyStore.swift in Sources */,
+				37125FACBFE3F69B5FE87778 /* ConsentKeyMetadataStore.swift in Sources */,
+				E2CAD410B38A98F314BAF8A6 /* ConsentSigningEnvironment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3690,6 +3867,13 @@
 				4ED4A80AF4B8D8C26BFA83B6 /* RegisteredConsentSigningKeyTests.swift in Sources */,
 				A60B4A4F0D67CEDD6731925C /* ConsentSignatureTests.swift in Sources */,
 				2042A2F6A4E83D235217B7C9 /* MyAccountUpdateProfileSpec.swift in Sources */,
+				DCFBAA9568B302D8D88E5069 /* ConsentSigningTestDoubles.swift in Sources */,
+				8EB8236DE9C43C9D1D0B5F18 /* ConsentSigningKeyTests.swift in Sources */,
+				A8D17A8A9550B85738C34FFF /* ConsentJWSTests.swift in Sources */,
+				F70D387CE20BCB728B51C78A /* ConsentSigningErrorTests.swift in Sources */,
+				808A68403E7E3AA83A8ED701 /* ConsentSigningProtectionTests.swift in Sources */,
+				39E08D7331F3033843ABEE75 /* ConsentKeyStoreTests.swift in Sources */,
+				03CD11204265311631F74A33 /* ConsentKeyMetadataStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

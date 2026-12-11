@@ -15,6 +15,7 @@
 - [Delete an authentication method](#delete-an-authentication-method)
 - [Get the user profile \[Beta\]](#get-the-user-profile-beta)
 - [Update the user profile \[Beta\]](#update-the-user-profile-beta)
+- [Consent signing key on this device \[Early Access\]](#consent-signing-key-on-this-device-early-access)
 - [My Account API client errors](#my-account-api-client-errors)
 
 Use the Auth0 My Account API to manage the current user's account.
@@ -1332,6 +1333,96 @@ Auth0
 </details>
 
 > **Note:** The server validates field constraints (character limits, HTTPS-only picture URLs, read-only fields). A `MyAccountError` with `statusCode == 400` may contain a `validationErrors` array that lists the specific fields that failed.
+
+---
+
+### Consent signing key on this device [Early Access]
+
+> **Note:** This feature is in Early Access and might change before General Availability.
+
+A consent signing key is a P-256 key pair created in the device's Secure Enclave. The private key never leaves the Secure Enclave, and every signature requires the user to authenticate. The key is used to sign consent approvals. The `ConsentSigningKey` API only works on this device and doesn't make any network requests.
+
+#### Requirements
+
+- A device with a Secure Enclave. The iOS Simulator doesn't have one, so generating a key there fails with `ConsentSigningError.hardwareUnavailable`.
+- A passcode set on the device. Biometric protection also requires enrolled biometrics.
+- The `NSFaceIDUsageDescription` key in your app's `Info.plist`, otherwise the system can't prompt for Face ID.
+
+All `ConsentSigningKey` methods that throw only throw `ConsentSigningError`.
+
+#### Generate a key
+
+Choose the protection when you generate the key: `.biometric` (Face ID or Touch ID, invalidated when the biometric enrollment changes) or `.deviceCredential` (device passcode). Generating a key doesn't prompt the user.
+
+```swift
+do {
+    let key = try ConsentSigningKey.generate(label: "default", protection: .biometric)
+    print("Generated key with label: \(key.label)")
+} catch {
+    print("Failed with: \(error)") // ConsentSigningError, for example .hardwareUnavailable
+}
+```
+
+> **Important:** Don't call `generate(label:protection:)` or `delete(label:)` concurrently for the same label.
+
+#### Load a key
+
+`load(label:)` returns `nil` if there is no key for the label. It reads the public key only and doesn't prompt the user.
+
+```swift
+do {
+    if let key = try ConsentSigningKey.load(label: "default") {
+        print("Protection: \(key.protection)")
+        print("Registered key identifier: \(key.registeredKid ?? "none")")
+    }
+} catch {
+    print("Failed with: \(error)")
+}
+```
+
+#### Sign a consent
+
+Signing prompts the user to authenticate, using `reason` as the prompt text. The consent must not be expired, it must have authorization details, and the key must be registered with Auth0 from this device (`registeredKid` is not `nil`). These checks happen before the prompt.
+
+```swift
+do {
+    let signature = try await key.sign(consent, reason: "Approve the payment")
+    print("Signed with key: \(signature.kid)")
+} catch ConsentSigningError.signingCancelled {
+    print("The user cancelled the authentication")
+} catch {
+    print("Failed with: \(error)")
+}
+```
+
+<details>
+  <summary>Using completion closures</summary>
+
+```swift
+key.sign(consent, reason: "Approve the payment") { result in
+    switch result {
+    case .success(let signature):
+        print("Signed with key: \(signature.kid)")
+    case .failure(let error):
+        print("Failed with: \(error)")
+    }
+}
+```
+</details>
+
+> **Note:** Numbers in the authorization details are signed in their normalized JSON form, for example `123.50` is signed as `123.5`.
+
+#### Delete a key
+
+Deleting a key removes it and its stored registration data from this device. It doesn't delete a key registered with Auth0. Deleting a key that doesn't exist does nothing.
+
+```swift
+do {
+    try ConsentSigningKey.delete(label: "default")
+} catch {
+    print("Failed with: \(error)")
+}
+```
 
 ---
 
