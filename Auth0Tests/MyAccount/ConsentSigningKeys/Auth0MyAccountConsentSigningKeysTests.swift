@@ -244,12 +244,8 @@ struct Auth0MyAccountConsentSigningKeysTests {
 
     // MARK: - Get
 
-    @Test(arguments: [
-        "[\(String(decoding: keyJSON(), as: UTF8.self))]",
-        "{\"consent_signing_keys\":[\(String(decoding: keyJSON(), as: UTF8.self))]}"
-    ])
-    func getKeysDecodesList(json: String) async throws {
-        stub(status: 200, body: Data(json.utf8))
+    @Test func getKeysDecodesList() async throws {
+        stub(status: 200, body: Data("{\"keys\":[\(String(decoding: keyJSON(), as: UTF8.self))]}".utf8))
 
         let keys = try await client().getKeys().start()
 
@@ -263,8 +259,16 @@ struct Auth0MyAccountConsentSigningKeysTests {
     }
 
     @Test func getKeysDecodesEmptyList() async throws {
-        stub(status: 200, body: Data("[]".utf8))
+        stub(status: 200, body: Data("{\"keys\":[]}".utf8))
         #expect(try await client().getKeys().start().isEmpty)
+    }
+
+    @Test func getKeysFailsForUnwrappedList() async throws {
+        stub(status: 200, body: Data("[\(String(decoding: keyJSON(), as: UTF8.self))]".utf8))
+
+        let error = await failure(of: client().getKeys())
+
+        #expect(error?.cause is DecodingError)
     }
 
     @Test func getKeyDecodes() async throws {
