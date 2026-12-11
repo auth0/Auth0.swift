@@ -35,6 +35,29 @@ public struct EmbeddedAuthError: Auth0APIError, @unchecked Sendable {
         info["error"] as? String ?? unknownError
     }
 
+    /// The error code an Auth0 Action set, or `nil` when it set none.
+    ///
+    /// A post-login deny never carries one. A post-login validation error and a sign-up deny or validation error can.
+    /// The server leaves out an empty code, and one that comes anyway counts as none.
+    public var customErrorCode: String? {
+        nonEmptyString(forKey: "custom_error_code")
+    }
+
+    /// The message an Auth0 Action set with `api.access.deny` or `api.validation.error`, or `nil` when it set none.
+    ///
+    /// It comes with ``EmbeddedAuthErrorReason/accessDenied`` (a deny, or a validation error after login) and, at
+    /// sign-up, with ``EmbeddedAuthErrorReason/InsufficientAuthorization/validationError``. Show it to the user; don't
+    /// log it. The server leaves out an empty message, and one that comes anyway counts as none, so the message is
+    /// never blank.
+    public var customErrorMessage: String? {
+        nonEmptyString(forKey: "custom_error_message")
+    }
+
+    /// The value of `key` in ``info`` when it is a string that isn't empty.
+    private func nonEmptyString(forKey key: String) -> String? {
+        (info[key] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// A textual representation for debugging purposes.
     ///
     /// - Important: Do not show this to end users — it is for **debugging** only.
@@ -53,7 +76,8 @@ extension EmbeddedAuthError {
             return appendPeriod(to: "\(code): \(description)")
         }
         if code == unknownError {
-            return "Failed with unknown error: \(info)."
+            // `info` is printed whole, so what is secret in it (the session, the custom error, a new recovery code) is hidden.
+            return "Failed with unknown error: \(SensitiveDataRedactor.redacted(info))."
         }
         return appendPeriod(to: code)
     }
@@ -126,6 +150,12 @@ public extension EmbeddedAuthError {
             return .insufficientAuthorization(reason: .tooManyRequests, nextActions: parsedNextActions)
         case (_, "insufficient_authorization", "enrollment_expired"):
             return .insufficientAuthorization(reason: .enrollmentExpired, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "validation_error"):
+            return .insufficientAuthorization(reason: .validationError, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "custom_fields_max_size_exceeded"):
+            return .insufficientAuthorization(reason: .customFieldsMaxSizeExceeded, nextActions: parsedNextActions)
+        case (_, "insufficient_authorization", "password_leaked"):
+            return .insufficientAuthorization(reason: .passwordLeaked, nextActions: parsedNextActions)
         #if PASSKEYS_PLATFORM
         case (_, "insufficient_authorization", "invalid_passkey"):
             return .insufficientAuthorization(reason: .invalidPasskey, nextActions: parsedNextActions)

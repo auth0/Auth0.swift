@@ -16,6 +16,11 @@ final class ContentViewModel: ObservableObject {
     @Published var password: String = ""
     /// The phone number typed in the form that enrolls a phone as a second factor.
     @Published var enrollmentPhone: String = ""
+    /// Optional values the sign-up confirmation sends as `custom_fields`, for a tenant whose pre-user-registration Action
+    /// reads them as `event.request.body`. A value left empty is not sent. They are kept when the Action rejects the
+    /// sign-up and the confirmation is offered again, so the user only fixes what was wrong.
+    @Published var signupCompany: String = ""
+    @Published var signupPlan: String = ""
     /// The connection the flow runs against. Change it to try connections that collect a password at sign-up
     /// (required or optional) and ones that do not.
     @Published var connection: String = "Username-Password-Authentication"
@@ -338,14 +343,24 @@ final class ContentViewModel: ObservableObject {
         isLoading = false
     }
 
+    /// The `custom_fields` the sign-up confirmation sends: `company` and `plan`, each only when the user filled it in, so
+    /// a tenant without an Action that reads them gets none.
+    private var signupCustomFields: [String: String] {
+        ["company": signupCompany, "plan": signupPlan]
+            .mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.value.isEmpty }
+    }
+
     /// Finishes the sign-up. `password` is `nil` when the connection does not collect one, or when the user skips an
     /// optional one. A missing, refused or rejected password comes back as a continuation that offers the
-    /// confirmation again, which `handle(embeddedAuthError:)` presents with a message.
+    /// confirmation again, which `handle(embeddedAuthError:)` presents with a message. The custom fields the user
+    /// entered go out with it.
     func confirmSignup(password: String? = nil) async {
         isLoading = true
         attemptError = nil
         do {
-            let credentials = try await embeddedAuthClient.confirmSignup(password: password).start()
+            let credentials = try await embeddedAuthClient.confirmSignup(password: password,
+                                                                         customFields: signupCustomFields).start()
             finish(with: credentials)
         } catch let error as EmbeddedAuthError {
             if case .network = error.reason {
@@ -475,7 +490,8 @@ final class ContentViewModel: ObservableObject {
         }
 
         do {
-            let credentials = try await embeddedAuthClient.confirmSignup(passkey: registration).start()
+            let credentials = try await embeddedAuthClient.confirmSignup(passkey: registration,
+                                                                         customFields: signupCustomFields).start()
             finish(with: credentials)
         } catch let error as EmbeddedAuthError {
             // The passkey is on the device whatever the error was: remove it before the user tries again.
@@ -733,6 +749,8 @@ final class ContentViewModel: ObservableObject {
         recoveryCode = ""
         password = ""
         enrollmentPhone = ""
+        signupCompany = ""
+        signupPlan = ""
         clearFlowState()
         authenticatedCredentials = nil
         resetProfile()
@@ -971,12 +989,15 @@ private extension ContentViewModel {
         username = ""
         recoveryCode = ""
         password = ""
+        signupCompany = ""
+        signupPlan = ""
         clearFlowState()
         embeddedAuthUIState = .success(credentials)
     }
 
     func fail(with error: EmbeddedAuthError) {
-        // Built from the error code and description only; `info` may hold the session or a recovery code.
+        // Built from the error code, the description and an Action's message only; `info` may hold the session or a
+        // recovery code.
         let description = error.info["error_description"] as? String
         let detail: String
         switch error.reason {
@@ -991,7 +1012,8 @@ private extension ContentViewModel {
         case .tooManyAuthenticators:
             detail = "The limit of second factors is reached, so a new one can't be set up. Sign in with one that is already set up, or remove one first."
         case .accessDenied:
-            detail = "The request was denied, for example by a sign-up validation. Start again."
+            // An Auth0 Action can set the message that explains the denial.
+            detail = error.customErrorMessage ?? "The request was denied, for example by an Auth0 Action. Start again."
         case .network:
             detail = "A network error occurred. Check your connection and try again."
         default:
@@ -1000,6 +1022,8 @@ private extension ContentViewModel {
         clearFlowState()
         recoveryCode = ""
         password = ""
+        signupCompany = ""
+        signupPlan = ""
         embeddedAuthUIState = .failed(detail.isEmpty ? "[\(error.code)]" : "[\(error.code)] \(detail)")
     }
 
@@ -1043,6 +1067,12 @@ private extension ContentViewModel {
             attemptError = "Too many messages were sent. Wait a while before trying again."
         case .enrollmentExpired:
             attemptError = "The QR code expired. Choose the push notifications again to get a new one."
+        case .validationError:
+            attemptError = error.customErrorMessage ?? "The details weren't accepted. Check them and try again."
+        case .customFieldsMaxSizeExceeded:
+            attemptError = "The extra details are too large. Shorten them and try again."
+        case .passwordLeaked:
+            attemptError = "That password appeared in a data breach. Please choose another one."
         #if PASSKEYS_PLATFORM
         case .invalidPasskey:
             attemptError = "That passkey couldn't be verified. Please try again."

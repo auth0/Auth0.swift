@@ -9,7 +9,8 @@ struct SensitiveDataRedactor {
         "authorization_code", "otp", "code", "new_code", "recovery_code",
         "password", "mfa_token", "oob_code", "binding_code",
         "code_verifier", "subject_token", "verification",
-        "authn_response", "challenge", "passkey", "uri"
+        "authn_response", "challenge", "passkey", "uri",
+        "custom_fields", "custom_error_code", "custom_error_message"
     ]
 
     /// Keys that are redacted only inside an object under a given key, because the same name is harmless elsewhere.
@@ -53,6 +54,13 @@ struct SensitiveDataRedactor {
         } catch {
             return String(data: data, encoding: .utf8)
         }
+    }
+
+    /// A copy of `info` with the sensitive values replaced by `<REDACTED>`, at any depth, for text that can end up in a log.
+    ///
+    /// Unlike ``redact(_:)``, it takes a dictionary of any values, so a value that isn't JSON can't make it fail.
+    static func redacted(_ info: [String: Any]) -> [String: Any] {
+        redactDictionary(info)
     }
 
     private static func redactDictionary(_ dict: [String: Any], parentKey: String? = nil) -> [String: Any] {

@@ -236,6 +236,40 @@ import Foundation
         #expect(actions == [.enrollPush(appleAppLink: nil, googleAppLink: nil, appName: nil), .enrollTotp])
     }
 
+    @Test(arguments: [
+        ("validation_error", EmbeddedAuthErrorReason.InsufficientAuthorization.validationError),
+        ("custom_fields_max_size_exceeded", EmbeddedAuthErrorReason.InsufficientAuthorization.customFieldsMaxSizeExceeded),
+        ("password_leaked", EmbeddedAuthErrorReason.InsufficientAuthorization.passwordLeaked)
+    ])
+    func reasonIsTheSignupSubReasonOfTheDescriptionUnderInsufficientAuthorization(
+        description: String,
+        expected: EmbeddedAuthErrorReason.InsufficientAuthorization
+    ) {
+        let error = EmbeddedAuthError(
+            info: ["error": "insufficient_authorization", "error_description": description],
+            statusCode: 403
+        )
+        guard case .insufficientAuthorization(let sub, _) = error.reason, sub == expected else {
+            Issue.record("Expected .insufficientAuthorization(\(expected), _), got \(error.reason)"); return
+        }
+    }
+
+    // The confirm step to offer again travels with each of these sub-reasons, so the app can show it with the message.
+    @Test(arguments: ["validation_error", "custom_fields_max_size_exceeded", "password_leaked"])
+    func theNewSignupSubReasonsCarryTheConfirmStepToOfferAgain(description: String) {
+        let error = EmbeddedAuthError(
+            info: ["error": "insufficient_authorization",
+                   "error_description": description,
+                   "auth_session": "sess_2",
+                   "next": [["action": "action:signup:confirm:v1"]]],
+            statusCode: 403
+        )
+        guard case .insufficientAuthorization(_, let actions) = error.reason else {
+            Issue.record("Expected a continuation for \(description), got \(error.reason)"); return
+        }
+        #expect(actions == [.confirmSignup(password: nil, passkey: nil)])
+    }
+
     @Test func reasonIsNoneForUnclassifiedInsufficientAuthorizationDescription() {
         let error = EmbeddedAuthError(
             info: ["error": "insufficient_authorization", "error_description": "some_future_description"],
@@ -505,7 +539,7 @@ import Foundation
         }
     }
 
-    // The descriptions that point to `custom_error_message` / `custom_error_code` are not modelled yet.
+    // An Action's deny (`denied`) and validation error (`validation_error`) stay terminal and carry its custom error.
     @Test(arguments: ["denied", "validation_error"])
     func reasonIsAccessDeniedForDescriptionsThatCarryCustomErrorFields(description: String) {
         let error = EmbeddedAuthError(
@@ -518,8 +552,8 @@ import Foundation
         guard case .accessDenied = error.reason else {
             Issue.record("Expected .accessDenied, got \(error.reason)"); return
         }
-        #expect(error.info["custom_error_message"] as? String == "Blocked by policy.")
-        #expect(error.info["custom_error_code"] as? String == "policy_blocked")
+        #expect(error.customErrorMessage == "Blocked by policy.")
+        #expect(error.customErrorCode == "policy_blocked")
     }
 
     @Test func reasonIsNoEligibleFactorsUnderAccessDenied() {

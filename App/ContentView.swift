@@ -461,6 +461,7 @@ struct ContentView: View {
                     Text("Your details are verified. Complete the sign-up to finish creating your account.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                    customFieldsSection
                     passkeySignupSection
                     if let signupPassword {
                         Text(passwordHint(for: signupPassword))
@@ -644,6 +645,31 @@ struct ContentView: View {
             }
             #endif
         }
+    }
+
+    /// Optional values the sign-up sends as `custom_fields`, for a tenant whose pre-user-registration Action reads them.
+    /// A field left empty is not sent. Every way of completing the sign-up below sends them, so they come first.
+    @ViewBuilder
+    private var customFieldsSection: some View {
+        Text("Optional details for the sign-up Action, sent as custom fields. For example company: Acme and plan: pro.")
+            .font(.caption)
+            .foregroundColor(.secondary)
+        TextField("Company", text: $viewModel.signupCompany)
+            #if !os(macOS)
+            .autocapitalization(.none)
+            #endif
+            .disableAutocorrection(true)
+            #if !os(tvOS)
+            .textFieldStyle(.roundedBorder)
+            #endif
+        TextField("Plan", text: $viewModel.signupPlan)
+            #if !os(macOS)
+            .autocapitalization(.none)
+            #endif
+            .disableAutocorrection(true)
+            #if !os(tvOS)
+            .textFieldStyle(.roundedBorder)
+            #endif
     }
 
     /// Offers to finish the sign-up with a passkey instead of a password, when the server made that offer. A sign-up
