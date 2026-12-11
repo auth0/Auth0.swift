@@ -26,6 +26,7 @@ final class ContentViewModel: ObservableObject {
     @Published var profileNickname: String = ""
     @Published var profilePicture: String = ""
     @Published var profileOutput: String?
+    @Published var consentKeyOutput: String?
 
     /// The editable profile values as last returned by the API, to tell which fields were edited.
     private var loadedProfileValues = EditableProfileValues()
@@ -330,9 +331,11 @@ final class ContentViewModel: ObservableObject {
     // MARK: - My Account Profile
 
     private static let profileScope = "read:me:profile update:me:profile"
+    private static let consentSigningKeysScope =
+        "create:me:consent_signing_keys read:me:consent_signing_keys delete:me:consent_signing_keys"
 
     /// Scope requested by every login, so that the stored access token can be used for the profile requests.
-    private static let loginScope = "openid profile email offline_access \(profileScope)"
+    private static let loginScope = "openid profile email offline_access \(profileScope) \(consentSigningKeysScope)"
 
     /// The My Account API audience of the configured tenant, e.g. `https://example.auth0.com/me/`.
     private var myAccountAudience: String? {
@@ -447,6 +450,119 @@ final class ContentViewModel: ObservableObject {
         }
         return message
     }
+
+    // MARK: - My Account Consent Signing Keys
+
+    #if WEB_AUTH_PLATFORM
+    private static let consentKeyLabel = "demo-consents"
+
+    var deviceName: String {
+        #if canImport(UIKit)
+        return UIDevice.current.name
+        #elseif os(macOS)
+        return Host.current().localizedName ?? "Mac"
+        #endif
+    }
+
+    /// Generates the local signing key. This doesn't contact Auth0.
+    func generateConsentKey(protection: ConsentSigningProtection) {
+        runConsentKeyAction {
+            let key = try ConsentSigningKey.generate(label: Self.consentKeyLabel, protection: protection)
+            return "Generated key \"\(key.label)\" (\(key.protection))"
+        }
+    }
+
+    /// Registers the local key with Auth0.
+    func registerConsentKey() async {
+        await runConsentKeyRequest { keys in
+            let key = try self.localConsentKey()
+            let registered = try await keys.registerKey(key, deviceIdentifier: self.deviceName).start()
+            return "Registered kid: \(registered.kid)\nregisteredKid: \(key.registeredKid ?? "nil")"
+        }
+    }
+
+    func getConsentKeys() async {
+        await runConsentKeyRequest { keys in
+            let registered = try await keys.getKeys().start()
+            return "Keys: \(registered.count)" + registered.map { "\n\($0.kid)" }.joined()
+        }
+    }
+
+    /// Looks up the registered kid of the local key.
+    func getConsentKey() async {
+        await runConsentKeyRequest { keys in
+            let kid = try self.registeredConsentKid()
+            let registered = try await keys.getKey(by: kid).start()
+            return "kid: \(registered.kid)\ndevice: \(registered.deviceIdentifier ?? "nil")"
+        }
+    }
+
+    /// Deletes the key from Auth0 and from this device.
+    func deleteConsentKey() async {
+        await runConsentKeyRequest { keys in
+            let kid = try self.registeredConsentKid()
+            try await keys.deleteKey(by: kid).start()
+            return "Deleted kid: \(kid)"
+        }
+    }
+
+    /// Deletes the local key only.
+    func deleteLocalConsentKey() {
+        runConsentKeyAction {
+            try ConsentSigningKey.delete(label: Self.consentKeyLabel)
+            return "Deleted local key \"\(Self.consentKeyLabel)\""
+        }
+    }
+
+    private func localConsentKey() throws -> ConsentSigningKey {
+        guard let key = try ConsentSigningKey.load(label: Self.consentKeyLabel) else {
+            throw ConsentSigningError.keyNotFound
+        }
+        return key
+    }
+
+    private func registeredConsentKid() throws -> String {
+        guard let kid = try localConsentKey().registeredKid else { throw ConsentSigningError.keyNotRegistered }
+        return kid
+    }
+
+    private func runConsentKeyAction(_ action: () throws -> String) {
+        errorMessage = nil
+        consentKeyOutput = nil
+        do {
+            consentKeyOutput = try action()
+        } catch let error as ConsentSigningError {
+            errorMessage = error.debugDescription
+        } catch {
+            errorMessage = "Unexpected error: \(error.localizedDescription)"
+        }
+    }
+
+    private func runConsentKeyRequest(_ request: (MyAccountConsentSigningKeys) async throws -> String) async {
+        isLoading = true
+        errorMessage = nil
+        consentKeyOutput = nil
+        do {
+            guard let host = authenticationClient.url.host else {
+                errorMessage = "Could not determine the Auth0 domain"
+                isLoading = false
+                return
+            }
+            let credentials = try await credentialsManager.credentials()
+            let keys = Auth0.myAccount(token: credentials.accessToken, domain: host).consentSigningKeys
+            consentKeyOutput = try await request(keys)
+        } catch let error as CredentialsManagerError {
+            errorMessage = handleCredentialsManagerError(error)
+        } catch let error as MyAccountError {
+            errorMessage = describe(error)
+        } catch let error as ConsentSigningError {
+            errorMessage = error.debugDescription
+        } catch {
+            errorMessage = "Unexpected error: \(error.localizedDescription)"
+        }
+        isLoading = false
+    }
+    #endif
 
     // MARK: - Session
 
