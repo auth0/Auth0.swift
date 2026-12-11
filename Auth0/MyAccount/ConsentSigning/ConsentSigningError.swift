@@ -20,6 +20,9 @@ public struct ConsentSigningError: Auth0Error, Sendable {
         case lockedOut
         case consentExpired
         case nothingToSign
+        case keyAlreadyRegistered
+        case keyBelongsToAnotherUser
+        case invalidAccessToken
         case keychainOperationFailed(String)
         case cryptoOperationFailed(String)
         case unknown(String)
@@ -76,6 +79,15 @@ public struct ConsentSigningError: Auth0Error, Sendable {
     /// The consent has no authorization details to sign.
     public static let nothingToSign: ConsentSigningError = .init(code: .nothingToSign)
 
+    /// The key is already registered with Auth0 from this device, for the user of the access token.
+    public static let keyAlreadyRegistered: ConsentSigningError = .init(code: .keyAlreadyRegistered)
+
+    /// The key is registered with Auth0 from this device for a different user, or a different domain.
+    public static let keyBelongsToAnotherUser: ConsentSigningError = .init(code: .keyBelongsToAnotherUser)
+
+    /// The access token is not a JWT, or it has no `sub` claim.
+    public static let invalidAccessToken: ConsentSigningError = .init(code: .invalidAccessToken)
+
     /// A Keychain operation failed.
     /// The underlying `Error` value, if any, can be accessed via the ``Auth0Error/cause-9wuyi`` property.
     public static let keychainOperationFailed: ConsentSigningError = .init(code: .keychainOperationFailed(""))
@@ -104,6 +116,9 @@ extension ConsentSigningError {
         case .lockedOut: return "Biometric authentication is locked out."
         case .consentExpired: return "The consent has expired."
         case .nothingToSign: return "The consent has no authorization details to sign."
+        case .keyAlreadyRegistered: return "The consent signing key is already registered with Auth0 from this device."
+        case .keyBelongsToAnotherUser: return "The consent signing key is registered with Auth0 for a different user or domain."
+        case .invalidAccessToken: return "The access token is not a JWT, or it has no sub claim."
         case .keychainOperationFailed(let message): return message.isEmpty ? "A Keychain operation failed." : message
         case .cryptoOperationFailed(let message): return message.isEmpty ? "A cryptographic operation failed." : message
         case .unknown(let message): return message.isEmpty ? "An unexpected error occurred." : message

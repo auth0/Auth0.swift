@@ -4,6 +4,9 @@ import Foundation
 public protocol Logger: Sendable {
 
     /// Log an HTTP request.
+    ///
+    /// - Important: The request is delivered as it is, including its body and headers. The default logger redacts
+    ///   sensitive values from the body before printing it, a custom implementation must do the same.
     func trace(request: URLRequest, session: URLSession)
 
     /// Log an HTTP response.
@@ -51,7 +54,7 @@ struct DefaultLogger: Logger {
             output.log(message: "\(method) \(url) HTTP/1.1")
             session.configuration.httpAdditionalHeaders?.forEach { key, value in output.log(message: "\(key): \(value)") }
             request.allHTTPHeaderFields?.forEach { key, value in output.log(message: "\(key): \(value)") }
-            if let data = request.httpBody, let string = String(data: data, encoding: .utf8) {
+            if let data = request.httpBody, let string = SensitiveDataRedactor.redact(data) {
                 output.newLine()
                 output.log(message: string)
             }
