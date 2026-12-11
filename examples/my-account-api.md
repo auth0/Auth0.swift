@@ -16,6 +16,7 @@
 - [Get the user profile \[Beta\]](#get-the-user-profile-beta)
 - [Update the user profile \[Beta\]](#update-the-user-profile-beta)
 - [Consent signing key on this device \[Early Access\]](#consent-signing-key-on-this-device-early-access)
+- [Consent signing keys \[Early Access\]](#consent-signing-keys-early-access)
 - [My Account API client errors](#my-account-api-client-errors)
 
 Use the Auth0 My Account API to manage the current user's account.
@@ -1382,7 +1383,7 @@ do {
 
 #### Sign a consent
 
-Signing prompts the user to authenticate, using `reason` as the prompt text. The consent must not be expired, it must have authorization details, and the key must be registered with Auth0 from this device (`registeredKid` is not `nil`). These checks happen before the prompt.
+Signing prompts the user to authenticate, using `reason` as the prompt text. The consent must not be expired, it must have authorization details, and the key must be registered with Auth0 from this device (`registeredKid` is not `nil`). Register the key with [`registerKey(_:deviceIdentifier:)`](#consent-signing-keys-early-access). These checks happen before the prompt.
 
 ```swift
 do {
@@ -1414,7 +1415,7 @@ key.sign(consent, reason: "Approve the payment") { result in
 
 #### Delete a key
 
-Deleting a key removes it and its stored registration data from this device. It doesn't delete a key registered with Auth0. Deleting a key that doesn't exist does nothing.
+Deleting a key removes it and its stored registration data from this device. It doesn't delete a key registered with Auth0: use [`deleteKey(by:)`](#delete-a-registered-key) for that. Deleting a key that doesn't exist does nothing.
 
 ```swift
 do {
@@ -1423,6 +1424,137 @@ do {
     print("Failed with: \(error)")
 }
 ```
+
+---
+
+### Consent signing keys [Early Access]
+
+> **Note:** This feature is in Early Access and might change before General Availability.
+
+Register the public key of a [consent signing key](#consent-signing-key-on-this-device-early-access) with Auth0 so the key can sign consents, and list or delete the keys registered for the current user. These requests are available in the `consentSigningKeys` sub-client of the My Account API client.
+
+#### Prerequisites
+
+- Generate a key on the device first. See [Consent signing key on this device](#consent-signing-key-on-this-device-early-access).
+- The My Account API access token needs the following scopes, depending on the request: `create:me:consent_signing_keys` to register a key, `read:me:consent_signing_keys` to list or get keys, and `delete:me:consent_signing_keys` to delete a key.
+- The access token must be a JWT with a `sub` claim. Otherwise the request fails before it is sent, with a `MyAccountError` whose `cause` is `ConsentSigningError.invalidAccessToken`.
+
+#### Enable consent signing on this device
+
+Generate a key, then register it with Auth0.
+
+```swift
+do {
+    let key = try ConsentSigningKey.generate(label: "default", protection: .biometric)
+
+    Auth0
+        .myAccount(token: apiCredentials.accessToken)
+        .consentSigningKeys
+        .registerKey(key, deviceIdentifier: "my-iphone")
+        .start { result in
+            switch result {
+            case .success(let registeredKey):
+                print("Registered key: \(registeredKey.kid)")
+                print("Key can sign consents: \(key.registeredKid != nil)")
+            case .failure(let error):
+                print("Failed with: \(error)")
+            }
+        }
+} catch {
+    print("Failed with: \(error)") // ConsentSigningError
+}
+```
+
+<details>
+  <summary>Using async/await</summary>
+
+```swift
+do {
+    let key = try ConsentSigningKey.generate(label: "default", protection: .biometric)
+    let registeredKey = try await Auth0
+        .myAccount(token: apiCredentials.accessToken)
+        .consentSigningKeys
+        .registerKey(key, deviceIdentifier: "my-iphone")
+        .start()
+    print("Registered key: \(registeredKey.kid)")
+} catch {
+    print("Failed with: \(error)")
+}
+```
+</details>
+
+Registering a key stores its identifier on the device, together with the domain and the user it was registered for. The request fails before it is sent when:
+
+- The key is no longer on this device: `ConsentSigningError.keyNotFound`.
+- The key is already registered for this user: `ConsentSigningError.keyAlreadyRegistered`.
+- The key is registered for a different user or domain: `ConsentSigningError.keyBelongsToAnotherUser`.
+
+In these cases the `MyAccountError` has the `ConsentSigningError` as its `cause`.
+
+> **Important:** Don't call `registerKey(_:deviceIdentifier:)`, `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently for the same key.
+
+> **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The key can't sign yet. Call `registerKey` again, or find the orphaned key with `getKeys()` and delete it with `deleteKey(by:)`. Registered keys also expire.
+
+#### Get the registered keys
+
+```swift
+Auth0
+    .myAccount(token: apiCredentials.accessToken)
+    .consentSigningKeys
+    .getKeys()
+    .start { result in
+        switch result {
+        case .success(let keys):
+            print("Obtained keys: \(keys)")
+        case .failure(let error):
+            print("Failed with: \(error)")
+        }
+    }
+```
+
+#### Get a registered key
+
+```swift
+Auth0
+    .myAccount(token: apiCredentials.accessToken)
+    .consentSigningKeys
+    .getKey(by: "csk_72jbvv7LfRKYp59gtRLtkn")
+    .start { result in
+        switch result {
+        case .success(let key):
+            print("Obtained key: \(key)")
+        case .failure(let error):
+            print("Failed with: \(error)")
+        }
+    }
+```
+
+#### Delete a registered key
+
+Auth0 deletes the key first. If that succeeds and the key is the one registered from this device for the same user, the key is also removed from the device. If the request fails, the key on the device is left untouched. Deleting a key that doesn't exist succeeds.
+
+```swift
+Auth0
+    .myAccount(token: apiCredentials.accessToken)
+    .consentSigningKeys
+    .deleteKey(by: "csk_72jbvv7LfRKYp59gtRLtkn")
+    .start { result in
+        switch result {
+        case .success:
+            print("Deleted key")
+        case .failure(let error):
+            print("Failed with: \(error)")
+        }
+    }
+```
+
+> **Note:** If Auth0 deletes the key but removing it from the device fails, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed`. The key is already gone from Auth0: call `ConsentSigningKey.delete(label:)` to remove it from the device.
+
+#### Errors
+
+Requests fail with a `MyAccountError`. Server errors, for example `404` for an unknown key or `403` when the feature is not enabled for your tenant, arrive as returned by Auth0. Errors detected on the device arrive in the `cause` property as a `ConsentSigningError`.
+
+> **Note:** The default logger redacts the public key and the device identifier. A custom `Logger` receives the requests as they are.
 
 ---
 
