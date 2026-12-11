@@ -91,6 +91,9 @@ struct ContentView: View {
 
                 if viewModel.isAuthenticated {
                     ProfileSectionView(viewModel: viewModel)
+                    #if WEB_AUTH_PLATFORM
+                    ConsentSigningKeysSectionView(viewModel: viewModel)
+                    #endif
                 }
 
                 // MARK: Clear Credentials
@@ -189,6 +192,86 @@ struct ProfileSectionView: View {
         #endif
     }
 }
+
+// MARK: - My Account Consent Signing Keys
+
+#if WEB_AUTH_PLATFORM
+struct ConsentSigningKeysSectionView: View {
+    @ObservedObject var viewModel: ContentViewModel
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Consent signing keys")
+                .font(.headline)
+
+            Button {
+                viewModel.generateConsentKey(protection: .biometric)
+            } label: {
+                Label("Generate key (biometric)", systemImage: "key")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            Button {
+                viewModel.generateConsentKey(protection: .deviceCredential)
+            } label: {
+                Label("Generate key (device credential)", systemImage: "key")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            Button {
+                Task { await viewModel.registerConsentKey() }
+            } label: {
+                Label("Register key", systemImage: "icloud.and.arrow.up")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            Button {
+                Task { await viewModel.getConsentKeys() }
+            } label: {
+                Label("Get keys", systemImage: "list.bullet")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            Button {
+                Task { await viewModel.getConsentKey() }
+            } label: {
+                Label("Get key", systemImage: "magnifyingglass")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            Button {
+                Task { await viewModel.deleteConsentKey() }
+            } label: {
+                Label("Delete key", systemImage: "trash")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            Button {
+                viewModel.deleteLocalConsentKey()
+            } label: {
+                Label("Delete local key", systemImage: "trash.slash")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.isLoading)
+
+            if let output = viewModel.consentKeyOutput {
+                Text(output)
+                    .font(.system(.caption, design: .monospaced))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    #if !os(tvOS)
+                    .textSelection(.enabled)
+                    #endif
+            }
+        }
+    }
+}
+#endif
 
 // MARK: - Inline OTP Entry
 
