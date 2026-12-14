@@ -1,5 +1,12 @@
 # Change Log
 
+## [4.0.0-beta.6](https://github.com/auth0/Auth0.swift/tree/4.0.0-beta.6) (2026-12-14)
+[Full Changelog](https://github.com/auth0/Auth0.swift/compare/4.0.0-beta.5...4.0.0-beta.6)
+
+**Added**
+-  feat(embedded-auth): add Actions custom errors and signup custom fields [\#1356](https://github.com/auth0/Auth0.swift/pull/1356) ([NandanPrabhu](https://github.com/NandanPrabhu))
+- feat(embedded-auth): add MFA enrollment [\#1355](https://github.com/auth0/Auth0.swift/pull/1355) ([NandanPrabhu](https://github.com/NandanPrabhu))
+
 ## [4.0.0-beta.5](https://github.com/auth0/Auth0.swift/tree/4.0.0-beta.5) (2026-12-03)
 [Full Changelog](https://github.com/auth0/Auth0.swift/compare/4.0.0-beta.4...4.0.0-beta.5)
 
