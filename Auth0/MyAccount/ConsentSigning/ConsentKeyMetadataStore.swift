@@ -2,11 +2,12 @@
 import Foundation
 import SimpleKeychain
 
-// A string key-value store.
 protocol ConsentMetadataStorage: Sendable {
-    func value(forKey key: String) throws -> String? // Returns nil if the item is missing.
+
+    func value(forKey key: String) throws -> String?
     func setValue(_ value: String, forKey key: String) throws
-    func removeValue(forKey key: String) throws // Does nothing if the item is missing.
+    func removeValue(forKey key: String) throws
+
 }
 
 extension SimpleKeychain: ConsentMetadataStorage {
