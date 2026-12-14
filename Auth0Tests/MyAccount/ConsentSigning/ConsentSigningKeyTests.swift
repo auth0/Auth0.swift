@@ -156,6 +156,19 @@ struct ConsentSigningKeyTests {
         #expect(env.provider.recorder.reasons.isEmpty)
     }
 
+    @Test func signThrowsKeychainOperationFailedWhenMetadataCannotBeRead() async throws {
+        let key = try env.generateRegisteredKey()
+        try env.storage.setValue("not json", forKey: "label:key")
+        let restoreCountBefore = env.provider.restoreCount
+        let consent = try makeConsent()
+
+        let error = await #expect(throws: ConsentSigningError.self) { try await key.sign(consent, reason: "r") }
+
+        #expect(error.map { ConsentSigningError.keychainOperationFailed ~= $0 } == true)
+        #expect(env.provider.restoreCount == restoreCountBefore)
+        #expect(env.provider.recorder.reasons.isEmpty)
+    }
+
     @Test func signThrowsKeyNotFound() async throws {
         let key = try env.generateRegisteredKey()
         try env.keyStore.remove(label: "key")

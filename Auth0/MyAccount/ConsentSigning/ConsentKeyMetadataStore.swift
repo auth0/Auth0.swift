@@ -2,7 +2,7 @@
 import Foundation
 import SimpleKeychain
 
-// A string key-value store. `SimpleKeychain` backs it in production, tests use a dictionary.
+// A string key-value store.
 protocol ConsentMetadataStorage: Sendable {
     func value(forKey key: String) throws -> String? // Returns nil if the item is missing.
     func setValue(_ value: String, forKey key: String) throws

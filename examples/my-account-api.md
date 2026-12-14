@@ -15,7 +15,7 @@
 - [Delete an authentication method](#delete-an-authentication-method)
 - [Get the user profile \[Beta\]](#get-the-user-profile-beta)
 - [Update the user profile \[Beta\]](#update-the-user-profile-beta)
-- [Consent signing key on this device \[Early Access\]](#consent-signing-key-on-this-device-early-access)
+- [Consent signing key on this device \[Limited Early Access\]](#consent-signing-key-on-this-device-limited-early-access)
 - [My Account API client errors](#my-account-api-client-errors)
 
 Use the Auth0 My Account API to manage the current user's account.
@@ -1336,9 +1336,9 @@ Auth0
 
 ---
 
-### Consent signing key on this device [Early Access]
+### Consent signing key on this device [Limited Early Access]
 
-> **Note:** This feature is in Early Access and might change before General Availability.
+> **Note:** This feature is in Limited Early Access and might change before General Availability.
 
 A consent signing key is a P-256 key pair created in the device's Secure Enclave. The private key never leaves the Secure Enclave, and every signature requires the user to authenticate. The key is used to sign consent approvals. The `ConsentSigningKey` API only works on this device and doesn't make any network requests.
 

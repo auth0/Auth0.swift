@@ -40,12 +40,12 @@ public struct ConsentSigningKey: Sendable {
     /// The identifier Auth0 assigned to the key when it was registered from this device, or `nil` if the key is not
     /// registered.
     public var registeredKid: String? {
-        return registration?.kid
+        return (try? registration())?.kid
     }
 
-    // The stored registration, only if it belongs to this exact public key.
-    private var registration: ConsentKeyMetadataStore.Metadata? {
-        guard let metadata = try? environment.metadataStore.metadata(forLabel: label),
+    // The stored registration, only if it belongs to this exact public key. Throws if the metadata can't be read.
+    private func registration() throws(ConsentSigningError) -> ConsentKeyMetadataStore.Metadata? {
+        guard let metadata = try environment.metadataStore.metadata(forLabel: label),
               metadata.thumbprint == ECPublicKey(from: publicKey).thumbprint() else { return nil }
         return metadata
     }
@@ -172,7 +172,7 @@ public struct ConsentSigningKey: Sendable {
         guard let details = consent.requestedDetails.authorizationDetails, !details.isEmpty else {
             throw ConsentSigningError.nothingToSign
         }
-        guard let kid = registeredKid else { throw ConsentSigningError.keyNotRegistered }
+        guard let kid = try registration()?.kid else { throw ConsentSigningError.keyNotRegistered }
         guard let blob = try environment.keyStore.get(label: label) else { throw ConsentSigningError.keyNotFound }
 
         let signingInput: String
