@@ -268,6 +268,33 @@ struct ConsentSigningKeyTests {
         await #expect(throws: ConsentSigningError.lockedOut) { try await key.sign(try makeConsent(), reason: "r") }
     }
 
+    @Test func signCancellationDismissesPromptAndThrowsSigningCancelled() async throws {
+        let key = try env.generateRegisteredKey()
+        let consent = try makeConsent()
+        env.provider.recorder.waitsForCancellation = true
+
+        let task = Task { try await key.sign(consent, reason: "r") }
+        await env.provider.recorder.waitForPrompt()
+        task.cancel()
+
+        let error = try #require(await #expect(throws: ConsentSigningError.self) { try await task.value })
+        #expect(ConsentSigningError.signingCancelled ~= error)
+        #expect((error.cause as? LAError)?.code == .appCancel)
+    }
+
+    @Test func signThrowsSigningCancelledWithoutPromptingWhenAlreadyCancelled() async throws {
+        let key = try env.generateRegisteredKey()
+        let consent = try makeConsent()
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await key.sign(consent, reason: "r")
+        }
+
+        await #expect(throws: ConsentSigningError.signingCancelled) { try await task.value }
+        #expect(env.provider.recorder.reasons.isEmpty)
+    }
+
     @Test func signCallbackDeliversResultOnMainActor() async throws {
         let key = try env.generateRegisteredKey()
         let consent = try makeConsent()

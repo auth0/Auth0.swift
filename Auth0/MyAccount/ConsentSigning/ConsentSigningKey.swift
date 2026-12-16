@@ -154,6 +154,9 @@ public struct ConsentSigningKey: Sendable {
     /// The consent must not be expired, it must have authorization details, and this key must be registered with
     /// Auth0 from this device. These checks happen before the user is prompted.
     ///
+    /// Cancelling the task that calls this method dismisses the prompt and throws
+    /// ``ConsentSigningError/signingCancelled``.
+    ///
     /// - Note: The signature covers the consent's `id`, `created_at` and `authorization_details`. Numbers in the
     ///   authorization details are signed in their normalized JSON form, for example `123.50` is signed as `123.5`.
     ///
@@ -186,14 +189,32 @@ public struct ConsentSigningKey: Sendable {
 
         let privateKey = try environment.keyProvider.restore(blob.data)
 
-        // Signing blocks while the authentication prompt is shown, so it runs off the calling thread.
-        let result = await Task.detached { () -> Result<Data, ConsentSigningError> in
-            do {
-                return .success(try privateKey.signature(for: Data(signingInput.utf8), reason: reason))
-            } catch {
-                return .failure(ConsentSigningError.mapSigningError(error))
+        guard !Task.isCancelled else { throw ConsentSigningError.signingCancelled }
+
+        // Signing blocks while the authentication prompt is shown, so it runs on a dispatch queue instead of a
+        // Swift concurrency thread. Cancelling the task dismisses the prompt.
+        let cancellation = ConsentSigningCancellation()
+        let data = Data(signingInput.utf8)
+        let result = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Result<Data, ConsentSigningError>, Never>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        continuation.resume(returning: .success(try privateKey.signature(for: data,
+                                                                                         reason: reason,
+                                                                                         cancellation: cancellation)))
+                    } catch {
+                        // A cancelled prompt can fail with any error, report it as a cancellation.
+                        let mapped = ConsentSigningError.mapSigningError(error)
+                        let cancelled = cancellation.isCancelled && !(ConsentSigningError.signingCancelled ~= mapped)
+                        continuation.resume(returning: .failure(cancelled ? ConsentSigningError(code: .signingCancelled,
+                                                                                                cause: error)
+                                                                          : mapped))
+                    }
+                }
             }
-        }.value
+        } onCancel: {
+            cancellation.cancel()
+        }
 
         switch result {
         case .success(let signature):

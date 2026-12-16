@@ -10,8 +10,39 @@ protocol ConsentPrivateKey: Sendable {
     var dataRepresentation: Data { get }
 
     /// Signs `data` and returns the raw `r || s` signature. The user is asked to authenticate, with `reason` as the
-    /// prompt text.
-    func signature(for data: Data, reason: String) throws(ConsentSigningError) -> Data
+    /// prompt text. This blocks until the user is done. Calling `cancellation.cancel()` dismisses the prompt.
+    func signature(for data: Data,
+                   reason: String,
+                   cancellation: ConsentSigningCancellation) throws(ConsentSigningError) -> Data
+}
+
+// Lets a cancelled `sign` call dismiss the authentication prompt from another thread.
+final class ConsentSigningCancellation: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var cancelled = false
+    private var handler: (@Sendable () -> Void)?
+
+    var isCancelled: Bool { lock.withLock { cancelled } }
+
+    /// Runs `handler` on cancellation. Returns `false` without storing it if the signing is already cancelled.
+    func onCancel(_ handler: @escaping @Sendable () -> Void) -> Bool {
+        return lock.withLock {
+            guard !cancelled else { return false }
+            self.handler = handler
+            return true
+        }
+    }
+
+    func cancel() {
+        let handler: (@Sendable () -> Void)? = lock.withLock {
+            cancelled = true
+            defer { self.handler = nil }
+            return self.handler
+        }
+        handler?()
+    }
+
 }
 
 protocol ConsentKeyProvider: Sendable {
@@ -83,11 +114,15 @@ struct SecureEnclaveConsentPrivateKey: ConsentPrivateKey {
     let dataRepresentation: Data
     let publicKey: P256.Signing.PublicKey
 
-    func signature(for data: Data, reason: String) throws(ConsentSigningError) -> Data {
+    func signature(for data: Data,
+                   reason: String,
+                   cancellation: ConsentSigningCancellation) throws(ConsentSigningError) -> Data {
         do {
             let context = LAContext()
             context.localizedReason = reason
             context.localizedFallbackTitle = ""
+            // Invalidating the context dismisses the prompt and fails the signature.
+            guard cancellation.onCancel({ context.invalidate() }) else { throw ConsentSigningError.signingCancelled }
             let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: dataRepresentation,
                                                                 authenticationContext: context)
             return try key.signature(for: data).rawRepresentation

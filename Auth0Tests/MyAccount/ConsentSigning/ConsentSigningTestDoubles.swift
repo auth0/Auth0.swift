@@ -2,6 +2,7 @@
 import Testing
 import Foundation
 import CryptoKit
+import LocalAuthentication
 @testable import Auth0
 
 // Test doubles for the consent signing key. The software P-256 key lives only in the test target: production code
@@ -16,14 +17,40 @@ final class SigningRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var _reasons: [String] = []
     private var _error: ConsentSigningError?
+    private var _waitsForCancellation = false
+    private var _promptShown: CheckedContinuation<Void, Never>?
 
     var reasons: [String] { lock.withLock { _reasons } }
     var error: ConsentSigningError? {
         get { lock.withLock { _error } }
         set { lock.withLock { _error = newValue } }
     }
+    // When set, signing acts like a prompt that stays open until the signing is cancelled.
+    var waitsForCancellation: Bool {
+        get { lock.withLock { _waitsForCancellation } }
+        set { lock.withLock { _waitsForCancellation = newValue } }
+    }
 
-    func record(reason: String) { lock.withLock { _reasons.append(reason) } }
+    func record(reason: String) {
+        let promptShown: CheckedContinuation<Void, Never>? = lock.withLock {
+            _reasons.append(reason)
+            defer { _promptShown = nil }
+            return _promptShown
+        }
+        promptShown?.resume()
+    }
+
+    // Returns once signing has started, that is, once the prompt would be on screen.
+    func waitForPrompt() async {
+        await withCheckedContinuation { continuation in
+            let shown: Bool = lock.withLock {
+                guard _reasons.isEmpty else { return true }
+                _promptShown = continuation
+                return false
+            }
+            if shown { continuation.resume() }
+        }
+    }
 }
 
 struct SoftwareConsentPrivateKey: ConsentPrivateKey {
@@ -34,7 +61,18 @@ struct SoftwareConsentPrivateKey: ConsentPrivateKey {
     var publicKey: P256.Signing.PublicKey { key.publicKey }
     var dataRepresentation: Data { key.rawRepresentation }
 
-    func signature(for data: Data, reason: String) throws(ConsentSigningError) -> Data {
+    func signature(for data: Data,
+                   reason: String,
+                   cancellation: ConsentSigningCancellation) throws(ConsentSigningError) -> Data {
+        if recorder.waitsForCancellation {
+            let dismissed = DispatchSemaphore(value: 0)
+            if cancellation.onCancel({ dismissed.signal() }) {
+                recorder.record(reason: reason)
+                dismissed.wait()
+            }
+            // Like an invalidated `LAContext`.
+            throw ConsentSigningError(code: .signingCancelled, cause: LAError(.appCancel))
+        }
         recorder.record(reason: reason)
         if let error = recorder.error { throw error }
         do {
