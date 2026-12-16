@@ -17,6 +17,10 @@ updates:
       interval: daily
     labels:
       - dependencies
+    groups:
+      sdk-actions:
+        patterns:
+          - "auth0/sdk-actions*"
 
   - package-ecosystem: github-actions
     directory: /.github/actions/rl-scanner
