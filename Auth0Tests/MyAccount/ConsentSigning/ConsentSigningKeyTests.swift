@@ -233,11 +233,27 @@ struct ConsentSigningKeyTests {
         #expect(ConsentSigningError.lockedOut ~= ConsentSigningError.mapSigningError(wrapped))
     }
 
-    @Test func signMapsKeyInvalidatedErrors() {
-        let tokenError = NSError(domain: "CryptoTokenKit", code: -2)
+    @Test(arguments: [
+        (-3, .keyInvalidated),       // TKError.corruptedData
+        (-6, .keyInvalidated),       // TKError.objectNotFound
+        (-4, .signingCancelled),     // TKError.canceledByUser
+        (-5, .signingCancelled),     // TKError.authenticationFailed
+        (-2, .cryptoOperationFailed) // TKError.communicationError
+    ] as [(Int, ConsentSigningError)])
+    func signMapsTokenErrors(code: Int, expected: ConsentSigningError) {
+        let mapped = ConsentSigningError.mapSigningError(NSError(domain: "CryptoTokenKit", code: code))
+        #expect(expected ~= mapped)
+        #expect((mapped.cause as NSError?)?.code == code)
+    }
+
+    @Test func signMapsMissingKeychainItemToKeyInvalidated() {
         let notFound = NSError(domain: NSOSStatusErrorDomain, code: Int(errSecItemNotFound))
-        #expect(ConsentSigningError.keyInvalidated ~= ConsentSigningError.mapSigningError(tokenError))
         #expect(ConsentSigningError.keyInvalidated ~= ConsentSigningError.mapSigningError(notFound))
+    }
+
+    @Test func signDoesNotMapInvalidKeyDescriptionToKeyInvalidated() {
+        let error = NSError(domain: "other", code: 1, userInfo: [NSLocalizedDescriptionKey: "invalid key"])
+        #expect(ConsentSigningError.cryptoOperationFailed ~= ConsentSigningError.mapSigningError(error))
     }
 
     @Test func signMapsOtherErrorsToCryptoOperationFailedWithCause() {

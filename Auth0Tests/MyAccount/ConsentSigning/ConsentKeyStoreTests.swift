@@ -50,13 +50,23 @@ struct ConsentKeyStoreTests {
     }
 
     @Test func storeFailureThrowsKeychainOperationFailed() {
-        let store = makeStore(storeStatus: errSecDuplicateItem)
+        let store = makeStore(storeStatus: errSecInteractionNotAllowed)
         #expect(throws: ConsentSigningError.self) { try store.store(blob, label: "l") }
         do {
             try store.store(blob, label: "l")
         } catch {
             #expect(ConsentSigningError.keychainOperationFailed ~= error)
-            #expect(error.message.contains("\(errSecDuplicateItem)"))
+            #expect(error.message.contains("\(errSecInteractionNotAllowed)"))
+        }
+    }
+
+    @Test func storeDuplicateItemThrowsKeyAlreadyExists() {
+        let store = makeStore(storeStatus: errSecDuplicateItem)
+        #expect(throws: ConsentSigningError.self) { try store.store(blob, label: "l") }
+        do {
+            try store.store(blob, label: "l")
+        } catch {
+            #expect(ConsentSigningError.keyAlreadyExists ~= error)
         }
     }
 

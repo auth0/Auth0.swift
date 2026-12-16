@@ -56,6 +56,8 @@ struct ConsentKeyStore: ConsentKeyStoring, @unchecked Sendable {
         query[kSecValueData] = blob.data
 
         let status = store(query as CFDictionary, nil)
+        // Another caller can add the same label between the caller's existence check and this add.
+        guard status != errSecDuplicateItem else { throw ConsentSigningError.keyAlreadyExists }
         guard status == errSecSuccess else {
             let message = "Unable to store the key in the Keychain. OSStatus: \(status)."
             throw ConsentSigningError(code: .keychainOperationFailed(message))

@@ -100,6 +100,13 @@ struct SecureEnclaveConsentPrivateKey: ConsentPrivateKey {
 
 // MARK: - Error mapping
 
+// `TKError` domain and codes, from CryptoTokenKit.
+private let tokenErrorDomain = "CryptoTokenKit"
+private let tokenErrorCorruptedData = -3
+private let tokenErrorCanceledByUser = -4
+private let tokenErrorAuthenticationFailed = -5
+private let tokenErrorObjectNotFound = -6
+
 extension ConsentSigningError {
 
     /// Finds an `LAError` in `error` or in its underlying errors. CryptoKit can wrap the original error.
@@ -131,16 +138,31 @@ extension ConsentSigningError {
             }
         }
 
-        // Best effort: a missing keychain item, a token error or an invalid key most likely means the key was
-        // invalidated, for example after a biometric enrollment change. Needs confirming on a device.
+        if let mapped = mapTokenError(error) { return mapped }
+
         let nsError = error as NSError
-        if nsError.domain == "CryptoTokenKit"
-            || (nsError.domain == NSOSStatusErrorDomain && nsError.code == Int(errSecItemNotFound))
-            || String(describing: error).lowercased().contains("invalid key") {
+        if nsError.domain == NSOSStatusErrorDomain && nsError.code == Int(errSecItemNotFound) {
             return ConsentSigningError(code: .keyInvalidated, cause: error)
         }
 
         return ConsentSigningError(code: .cryptoOperationFailed("Unable to sign the consent."), cause: error)
+    }
+
+    // Maps the CryptoTokenKit codes we recognize. Any other code returns `nil`.
+    private static func mapTokenError(_ error: Error) -> ConsentSigningError? {
+        let nsError = error as NSError
+        guard nsError.domain == tokenErrorDomain else { return nil }
+
+        switch nsError.code {
+        case tokenErrorCanceledByUser, tokenErrorAuthenticationFailed:
+            return ConsentSigningError(code: .signingCancelled, cause: error)
+        // Best effort: a missing or corrupted key most likely means the key was invalidated, for example after a
+        // biometric enrollment change. Needs confirming on a device.
+        case tokenErrorCorruptedData, tokenErrorObjectNotFound:
+            return ConsentSigningError(code: .keyInvalidated, cause: error)
+        default:
+            return nil
+        }
     }
 
 }
