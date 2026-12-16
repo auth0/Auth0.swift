@@ -1079,6 +1079,7 @@ The `isNetworkError` property returns `true` for network-related failures such a
 - DNS lookup failures
 - Connection timeouts
 - Data not allowed
+- TLS handshake failures
 
 The `isRetryable` property returns `true` for errors that can be retried:
 - Network errors (as determined by `isNetworkError`)
