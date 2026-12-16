@@ -1365,6 +1365,22 @@ do {
 
 > **Important:** Don't call `generate(label:protection:)` or `delete(label:)` concurrently for the same label.
 
+#### Choose a label
+
+The label identifies the key on this device, and each label holds one key. If more than one user can log in on the same device, use a different label for each user, for example based on the user ID. Otherwise the users share one key, and signing fails for every user except the one who registered it.
+
+```swift
+let credentialsManager = CredentialsManager(authentication: Auth0.authentication())
+
+do {
+    guard let userID = try credentialsManager.userProfile()?.sub else { return } // No user is logged in
+    let key = try ConsentSigningKey.generate(label: "consent-\(userID)", protection: .biometric)
+    print("Generated key with label: \(key.label)")
+} catch {
+    print("Failed with: \(error)")
+}
+```
+
 #### Load a key
 
 `load(label:)` returns `nil` if there is no key for the label. It reads the public key only and doesn't prompt the user.
