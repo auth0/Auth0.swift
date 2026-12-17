@@ -1370,7 +1370,7 @@ do {
 
 The label identifies the key on this device, and each label holds one key. If more than one user can log in on the same device, use a different label for each user, for example based on the user ID. Otherwise the users share one key, and signing fails for every user except the one who registered it.
 
-Logging out doesn't delete the key, so the user can sign again after logging back in without registering a new key. To remove a user's key, for example when they stop using the device, delete it with [`deleteKey(by:)`](#delete-a-registered-key).
+Logging out doesn't delete the key, so the user can sign again after logging back in without registering it again, as long as the registration hasn't expired. If it has, `registeredKid` is `nil`: register the key again. To remove a user's key, for example when they stop using the device, delete it with [`deleteKey(by:)`](#delete-a-registered-key).
 
 ```swift
 let credentialsManager = CredentialsManager(authentication: Auth0.authentication())
