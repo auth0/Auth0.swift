@@ -105,5 +105,19 @@ struct ConsentSigningKeyBindingTests {
         rival.claim.release()
     }
 
+    @Test func validatorReleasesTheClaimWhenACheckFails() throws {
+        let env = TestEnvironment()
+        let key = try env.generateRegisteredKey(label: "validator-\(UUID().uuidString)")
+        let token = generateJWT(sub: TestSub).string
+        let url = try #require(URL(string: "https://\(TestDomain)/me/v1"))
+        let validator = RegisterConsentSigningKeyValidator(token: token, url: url, key: key, environment: env.environment,
+                                                           claim: ConsentRegistrationClaim(label: key.label))
+        let other = ConsentRegistrationClaim(label: key.label)
+
+        #expect(throws: ConsentSigningError.keyAlreadyRegistered) { try validator.validate() }
+        try other.acquire()
+        other.release()
+    }
+
 }
 #endif

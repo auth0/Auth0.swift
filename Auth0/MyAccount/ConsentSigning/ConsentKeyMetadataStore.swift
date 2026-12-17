@@ -79,7 +79,9 @@ struct ConsentKeyMetadataStore: Sendable {
         }
     }
 
-    // Writes the entry, then the index, then removes the index of the kid this label had before, if it changed.
+    // Writes the index, then the entry, then removes the index of the kid this label had before, if it changed.
+    // The entry goes last so a failed write never leaves a registration behind: an index without a matching entry
+    // is ignored.
     func save(_ metadata: Metadata, forLabel label: String) throws(ConsentSigningError) {
         do {
             let data = try Self.encoder.encode(metadata)
@@ -88,8 +90,8 @@ struct ConsentKeyMetadataStore: Sendable {
             }
             let previous = try storage.value(forKey: Self.labelKey(label))
                 .flatMap { try? Self.decoder.decode(Metadata.self, from: Data($0.utf8)) }
-            try storage.setValue(string, forKey: Self.labelKey(label))
             try storage.setValue(label, forKey: Self.kidKey(metadata.kid))
+            try storage.setValue(string, forKey: Self.labelKey(label))
             if let previous, previous.kid != metadata.kid {
                 try? storage.removeValue(forKey: Self.kidKey(previous.kid))
             }

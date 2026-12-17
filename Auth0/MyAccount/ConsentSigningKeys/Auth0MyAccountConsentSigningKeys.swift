@@ -50,29 +50,15 @@ struct Auth0MyAccountConsentSigningKeys: MyAccountConsentSigningKeys {
                        method: "POST",
                        requestValidator: [validator],
                        handle: { @Sendable result, callback in
-                           claim.release()
                            myAcccountDecodable(result: result) { (decoded: Result<RegisteredConsentSigningKey, MyAccountError>) in
-                               guard case .success(let registered) = decoded else { return callback(decoded) }
-                               guard let owner else {
-                                   return callback(.failure(MyAccountError(cause: ConsentSigningError.invalidAccessToken)))
-                               }
-                               do throws(ConsentSigningError) {
-                                   let metadata = ConsentKeyMetadataStore.Metadata(kid: registered.kid,
-                                                                                    domain: owner.domain,
-                                                                                    sub: owner.sub,
-                                                                                    thumbprint: thumbprint,
-                                                                                    expiresAt: registered.expiresAt)
-                                   try environment.metadataStore.save(metadata, forLabel: label)
-                                   callback(.success(registered))
-                               } catch {
-                                   // Don't leave a half-written registration behind.
-                                   try? environment.metadataStore.delete(forLabel: label)
-                                   let message = "The key was registered with Auth0 as \(registered.kid), but storing " +
-                                       "its registration on this device failed."
-                                   callback(.failure(MyAccountError(cause: ConsentSigningError(
-                                       code: .keychainOperationFailed(message),
-                                       cause: error))))
-                               }
+                               let outcome = Self.storeRegistration(decoded,
+                                                                    owner: owner,
+                                                                    thumbprint: thumbprint,
+                                                                    label: label,
+                                                                    environment: environment)
+                               // Held until the registration is stored or rolled back.
+                               claim.release()
+                               callback(outcome)
                            }
                        },
                        parameters: payload,
@@ -104,6 +90,34 @@ struct Auth0MyAccountConsentSigningKeys: MyAccountConsentSigningKeys {
                        logger: logger,
                        auth0ClientInfo: auth0ClientInfo,
                        dpop: self.dpop)
+    }
+
+    // Stores the registration on this device. If that fails, removes what was written and reports the kid, so the
+    // app can delete the key from Auth0.
+    private static func storeRegistration(_ decoded: Result<RegisteredConsentSigningKey, MyAccountError>,
+                                          owner: KeyOwner?,
+                                          thumbprint: String,
+                                          label: String,
+                                          environment: ConsentSigningEnvironment)
+        -> Result<RegisteredConsentSigningKey, MyAccountError> {
+        guard case .success(let registered) = decoded else { return decoded }
+        guard let owner else { return .failure(MyAccountError(cause: ConsentSigningError.invalidAccessToken)) }
+        do throws(ConsentSigningError) {
+            let metadata = ConsentKeyMetadataStore.Metadata(kid: registered.kid,
+                                                             domain: owner.domain,
+                                                             sub: owner.sub,
+                                                             thumbprint: thumbprint,
+                                                             expiresAt: registered.expiresAt)
+            try environment.metadataStore.save(metadata, forLabel: label)
+            return .success(registered)
+        } catch {
+            // Don't leave a half-written registration behind.
+            try? environment.metadataStore.delete(forLabel: label)
+            let message = "The key was registered with Auth0 as \(registered.kid), but storing " +
+                "its registration on this device failed."
+            return .failure(MyAccountError(cause: ConsentSigningError(code: .keychainOperationFailed(message),
+                                                                      cause: error)))
+        }
     }
 
     // MARK: - Delete

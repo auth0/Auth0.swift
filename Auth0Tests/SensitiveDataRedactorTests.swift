@@ -99,7 +99,10 @@ struct SensitiveDataRedactorTests {
         """.utf8)
 
         logger.trace(request: request, session: .shared)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        // The logger writes on a background queue: wait for the body, up to 5 seconds.
+        for _ in 0..<500 where !output.messages.contains(where: { $0.contains("device_identifier") }) {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
 
         let logged = output.messages.joined(separator: "\n")
         #expect(logged.contains("POST https://tenant.auth0.com/me/v1/consent-signing-keys"))

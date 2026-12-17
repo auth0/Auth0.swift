@@ -77,21 +77,27 @@ struct RegisterConsentSigningKeyValidator: RequestValidator {
     let environment: ConsentSigningEnvironment
     let claim: ConsentRegistrationClaim
 
+    // Acquires the claim before reading the stored registration, so another registration for the same label can't
+    // store its registration in between. The claim is released if a check fails, otherwise the handler releases it.
     func validate() throws {
-        let owner = try KeyOwner(token: token, url: url)
-
-        // The key must still be on this device, and be the one that was passed in.
-        guard let blob = try environment.keyStore.get(label: key.label),
-              try environment.keyProvider.restore(blob.data).publicKey.rawRepresentation == key.publicKey.rawRepresentation
-        else { throw ConsentSigningError.keyNotFound }
-
-        if let metadata = try environment.metadataStore.metadata(forLabel: key.label),
-           metadata.thumbprint == ECPublicKey(from: key.publicKey).thumbprint(),
-           !metadata.isExpired(at: environment.now()) {
-            throw owner.owns(metadata) ? ConsentSigningError.keyAlreadyRegistered : ConsentSigningError.keyBelongsToAnotherUser
-        }
-
         try claim.acquire()
+        do {
+            let owner = try KeyOwner(token: token, url: url)
+
+            // The key must still be on this device, and be the one that was passed in.
+            guard let blob = try environment.keyStore.get(label: key.label),
+                  try environment.keyProvider.restore(blob.data).publicKey.rawRepresentation == key.publicKey.rawRepresentation
+            else { throw ConsentSigningError.keyNotFound }
+
+            if let metadata = try environment.metadataStore.metadata(forLabel: key.label),
+               metadata.thumbprint == ECPublicKey(from: key.publicKey).thumbprint(),
+               !metadata.isExpired(at: environment.now()) {
+                throw owner.owns(metadata) ? ConsentSigningError.keyAlreadyRegistered : ConsentSigningError.keyBelongsToAnotherUser
+            }
+        } catch {
+            claim.release()
+            throw error
+        }
     }
 
 }

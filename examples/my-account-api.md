@@ -1519,7 +1519,7 @@ A registration that has expired counts as not registered: `registeredKid` is `ni
 
 In these cases the `MyAccountError` has the `ConsentSigningError` as its `cause`.
 
-> **Important:** Registering the same key twice at the same time fails with `ConsentSigningError.registrationInProgress`. Don't call `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently with other calls for the same key. There is no locking for those.
+> **Important:** A second `registerKey(_:deviceIdentifier:)` call for the same key, while the first is still running, fails with `ConsentSigningError.registrationInProgress`. This covers separate calls only: don't start the same returned request more than once. Don't call `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently with other calls for the same key. There is no locking for those.
 
 > **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The registration isn't stored on the device, so `registeredKid` is `nil` and the key can't sign yet. Delete that key from Auth0 with `deleteKey(by:)`, then call `registerKey` again. If you register again without deleting it first, the first key stays on Auth0 and counts toward the key limit. Registered keys also expire.
 

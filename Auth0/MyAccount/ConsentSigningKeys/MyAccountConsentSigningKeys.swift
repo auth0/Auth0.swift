@@ -64,8 +64,9 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     ///     }
     /// ```
     ///
-    /// - Important: Registering the same key twice at the same time in this app fails with
-    ///   ``ConsentSigningError/registrationInProgress``. Don't call ``deleteKey(by:)`` or any method that changes
+    /// - Important: A second call for the same key, while the first is still running, fails with
+    ///   ``ConsentSigningError/registrationInProgress``. This covers separate calls only: don't start the same
+    ///   returned request more than once. Don't call ``deleteKey(by:)`` or any method that changes
     ///   the key from multiple threads for the same key at the same time. There is no locking for those.
     ///
     /// - Note: If Auth0 registers the key but this device fails to store the registration, the request fails with
