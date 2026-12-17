@@ -66,6 +66,25 @@ struct SensitiveDataRedactorTests {
         #expect(parsed["jwk"] as? String == "<REDACTED>")
     }
 
+    @Test(arguments: ["password", "client_secret", "otp", "mfa_token", "code_verifier", "recovery_code",
+                      "subject_token"])
+    func redactsAuthenticationSecrets(key: String) throws {
+        let result = try redact("{\"\(key)\":\"secret-value\",\"audience\":\"visible\"}")
+
+        #expect(!result.contains("secret-value"))
+        #expect(result.contains("visible"))
+    }
+
+    @Test func redactsNewKeysWhenNested() throws {
+        let result = try redact("""
+        {"outer":{"password":"secret-pw"},"items":[{"otp":"secret-otp","name":"visible"}]}
+        """)
+
+        #expect(!result.contains("secret-pw"))
+        #expect(!result.contains("secret-otp"))
+        #expect(result.contains("visible"))
+    }
+
     @Test func nonJSONIsReturnedAsIs() throws {
         #expect(try redact("not json") == "not json")
     }

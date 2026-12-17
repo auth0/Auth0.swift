@@ -1455,7 +1455,7 @@ Register the public key of a [consent signing key](#consent-signing-key-on-this-
 
 - Generate a key on the device first. See [Consent signing key on this device](#consent-signing-key-on-this-device-limited-early-access).
 - The My Account API access token needs the following scopes, depending on the request: `create:me:consent_signing_keys` to register a key, `read:me:consent_signing_keys` to list or get keys, and `delete:me:consent_signing_keys` to delete a key.
-- The access token must be a JWT with a `sub` claim. Otherwise the request fails before it is sent, with a `MyAccountError` whose `cause` is `ConsentSigningError.invalidAccessToken`.
+- To register a key, the access token must be a JWT with a `sub` claim. Otherwise the request fails before it is sent, with a `MyAccountError` whose `cause` is `ConsentSigningError.invalidAccessToken`.
 
 #### Enable consent signing on this device
 
@@ -1513,12 +1513,15 @@ Registering a key stores its identifier on the device, together with the domain 
 - The key is no longer on this device: `ConsentSigningError.keyNotFound`.
 - The key is already registered for this user: `ConsentSigningError.keyAlreadyRegistered`.
 - The key is registered for a different user or domain: `ConsentSigningError.keyBelongsToAnotherUser`.
+- A registration for the same key label is already in progress in the app: `ConsentSigningError.registrationInProgress`.
+
+A registration that has expired counts as not registered: `registeredKid` is `nil` and the key can be registered again. Before sending the request, the SDK reads the key from the Keychain and the Secure Enclave on the thread that starts it, which is the main actor when you use the `async` `start()`.
 
 In these cases the `MyAccountError` has the `ConsentSigningError` as its `cause`.
 
-> **Important:** Don't call `registerKey(_:deviceIdentifier:)`, `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently for the same key.
+> **Important:** Registering the same key twice at the same time fails with `ConsentSigningError.registrationInProgress`. Don't call `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently with other calls for the same key. There is no locking for those.
 
-> **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The key can't sign yet. Delete that key from Auth0 with `deleteKey(by:)`, then call `registerKey` again. If you register again without deleting it first, the first key stays on Auth0 and counts toward the key limit. Registered keys also expire.
+> **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The registration isn't stored on the device, so `registeredKid` is `nil` and the key can't sign yet. Delete that key from Auth0 with `deleteKey(by:)`, then call `registerKey` again. If you register again without deleting it first, the first key stays on Auth0 and counts toward the key limit. Registered keys also expire.
 
 > **Note:** Auth0 allows a limited number of registered keys per user, currently 8. Above the limit, registration fails with a `MyAccountError` whose `statusCode` is `422`. Delete keys the user no longer uses with `deleteKey(by:)`, and find them with `getKeys()`.
 
@@ -1558,7 +1561,7 @@ Auth0
 
 #### Delete a registered key
 
-Auth0 deletes the key first. If that succeeds and the key is the one registered from this device for the same user, the key is also removed from the device. If the request fails, the key on the device is left untouched. Deleting a key that doesn't exist succeeds.
+Auth0 deletes the key first. If that succeeds and the key is the one registered from this device for the same user, the key is also removed from the device. If the request fails, the key on the device is left untouched. Deleting a key that doesn't exist succeeds. The device is only cleaned up when the access token has a `sub` claim, which is needed to check that the key belongs to the same user. Without it, the request still succeeds and the key on the device is left untouched.
 
 ```swift
 Auth0

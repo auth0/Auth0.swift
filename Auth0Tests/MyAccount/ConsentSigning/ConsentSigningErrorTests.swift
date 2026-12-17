@@ -8,7 +8,7 @@ struct ConsentSigningErrorTests {
     private static let allErrors: [ConsentSigningError] = [
         .hardwareUnavailable, .biometricUnavailable, .passcodeNotSet, .keyNotFound, .keyAlreadyExists,
         .keyNotRegistered, .keyInvalidated, .signingCancelled, .lockedOut, .consentExpired, .nothingToSign,
-        .keyAlreadyRegistered, .keyBelongsToAnotherUser, .invalidAccessToken,
+        .keyAlreadyRegistered, .keyBelongsToAnotherUser, .invalidAccessToken, .registrationInProgress,
         .keychainOperationFailed, .cryptoOperationFailed, .unknown
     ]
 
@@ -49,6 +49,11 @@ struct ConsentSigningErrorTests {
         case ConsentSigningError.lockedOut: break
         default: Issue.record("Expected lockedOut to match")
         }
+    }
+
+    @Test func equalityIgnoresTheCause() {
+        #expect(ConsentSigningError(code: .invalidAccessToken, cause: URLError(.badURL)) == .invalidAccessToken)
+        #expect(ConsentSigningError(code: .keyNotFound, cause: URLError(.badURL)) != .keyAlreadyExists)
     }
 
     @Test func equalityComparesCodeAndMessage() {

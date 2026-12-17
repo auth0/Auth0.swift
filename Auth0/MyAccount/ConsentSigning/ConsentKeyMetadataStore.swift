@@ -45,6 +45,12 @@ struct ConsentKeyMetadataStore: Sendable {
         let sub: String
         let thumbprint: String
         let expiresAt: Date?
+
+        // A registration without an expiry date doesn't expire.
+        func isExpired(at now: Date) -> Bool {
+            guard let expiresAt else { return false }
+            return expiresAt <= now
+        }
     }
 
     static let keychainService = "com.auth0.sdk.consent-signing.metadata"
@@ -73,15 +79,20 @@ struct ConsentKeyMetadataStore: Sendable {
         }
     }
 
-    // Writes the entry, then the index.
+    // Writes the entry, then the index, then removes the index of the kid this label had before, if it changed.
     func save(_ metadata: Metadata, forLabel label: String) throws(ConsentSigningError) {
         do {
             let data = try Self.encoder.encode(metadata)
             guard let string = String(data: data, encoding: .utf8) else {
                 throw EncodingError.invalidValue(metadata, .init(codingPath: [], debugDescription: "Not UTF-8."))
             }
+            let previous = try storage.value(forKey: Self.labelKey(label))
+                .flatMap { try? Self.decoder.decode(Metadata.self, from: Data($0.utf8)) }
             try storage.setValue(string, forKey: Self.labelKey(label))
             try storage.setValue(label, forKey: Self.kidKey(metadata.kid))
+            if let previous, previous.kid != metadata.kid {
+                try? storage.removeValue(forKey: Self.kidKey(previous.kid))
+            }
         } catch {
             throw Self.keychainError("Unable to store the key metadata.", cause: error)
         }

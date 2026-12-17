@@ -23,6 +23,7 @@ public struct ConsentSigningError: Auth0Error, Sendable {
         case keyAlreadyRegistered
         case keyBelongsToAnotherUser
         case invalidAccessToken
+        case registrationInProgress
         case keychainOperationFailed(String)
         case cryptoOperationFailed(String)
         case unknown(String)
@@ -85,8 +86,12 @@ public struct ConsentSigningError: Auth0Error, Sendable {
     /// The key is registered with Auth0 from this device for a different user, or a different domain.
     public static let keyBelongsToAnotherUser: ConsentSigningError = .init(code: .keyBelongsToAnotherUser)
 
-    /// The access token is not a JWT, or it has no `sub` claim.
+    /// The access token is not a JWT, or it has no `sub` claim. When the token can't be decoded, the underlying
+    /// error is available as the ``Auth0Error/cause-9wuyi``.
     public static let invalidAccessToken: ConsentSigningError = .init(code: .invalidAccessToken)
+
+    /// A registration for the key is already in progress in this app.
+    public static let registrationInProgress: ConsentSigningError = .init(code: .registrationInProgress)
 
     /// A Keychain operation failed.
     /// The underlying `Error` value, if any, can be accessed via the ``Auth0Error/cause-9wuyi`` property.
@@ -119,6 +124,7 @@ extension ConsentSigningError {
         case .keyAlreadyRegistered: return "The consent signing key is already registered with Auth0 from this device."
         case .keyBelongsToAnotherUser: return "The consent signing key is registered with Auth0 for a different user or domain."
         case .invalidAccessToken: return "The access token is not a JWT, or it has no sub claim."
+        case .registrationInProgress: return "A registration for this consent signing key is already in progress."
         case .keychainOperationFailed(let message): return message.isEmpty ? "A Keychain operation failed." : message
         case .cryptoOperationFailed(let message): return message.isEmpty ? "A cryptographic operation failed." : message
         case .unknown(let message): return message.isEmpty ? "An unexpected error occurred." : message
@@ -131,9 +137,10 @@ extension ConsentSigningError {
 
 extension ConsentSigningError: Equatable {
 
-    /// Conformance to `Equatable`.
+    /// Conformance to `Equatable`. Two errors are equal when their codes are equal, including the message of the
+    /// codes that carry one. The `cause` is ignored.
     public static func == (lhs: ConsentSigningError, rhs: ConsentSigningError) -> Bool {
-        return lhs.code == rhs.code && lhs.localizedDescription == rhs.localizedDescription
+        return lhs.code == rhs.code
     }
 
 }

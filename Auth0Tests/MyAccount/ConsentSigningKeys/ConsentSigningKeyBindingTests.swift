@@ -39,11 +39,70 @@ struct ConsentSigningKeyBindingTests {
         #expect(jwk.jsonObject["use"] as? String == "sig")
         #expect(jwk.jsonObject["alg"] as? String == "ES256")
         #expect(jwk.jsonObject["kid"] == nil)
-        #expect(jwk.x == raw.prefix(32).encodeBase64URLSafe())
-        #expect(jwk.y == raw.suffix(32).encodeBase64URLSafe())
+        #expect(jwk.jsonObject["x"] as? String == raw.prefix(32).encodeBase64URLSafe())
+        #expect(jwk.jsonObject["y"] as? String == raw.suffix(32).encodeBase64URLSafe())
+    }
 
-        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(jwk)) as? [String: String]
-        #expect(encoded == jwk.jsonObject as? [String: String])
+    @Test func ownerKeepsTheDecodeCauseOfAnInvalidToken() throws {
+        let url = try #require(URL(string: "https://tenant.auth0.com/me/v1"))
+        do {
+            _ = try KeyOwner(token: "opaque", url: url)
+            Issue.record("Expected an error")
+        } catch {
+            #expect(error == .invalidAccessToken)
+            #expect(error.cause != nil)
+        }
+    }
+
+    @Test func ownerWithoutSubHasNoCause() throws {
+        let url = try #require(URL(string: "https://tenant.auth0.com/me/v1"))
+        do {
+            _ = try KeyOwner(token: generateJWT(sub: nil).string, url: url)
+            Issue.record("Expected an error")
+        } catch {
+            #expect(error == .invalidAccessToken)
+            #expect(error.cause == nil)
+        }
+    }
+
+    @Test func claimIsExclusivePerLabelAndIdempotentForTheHolder() throws {
+        let label = "claim-\(UUID().uuidString)"
+        let first = ConsentRegistrationClaim(label: label)
+        let second = ConsentRegistrationClaim(label: label)
+        try first.acquire()
+        try first.acquire()
+        #expect(throws: ConsentSigningError.registrationInProgress) { try second.acquire() }
+        first.release()
+        try second.acquire()
+        second.release()
+    }
+
+    @Test func claimsOfOtherLabelsDontConflict() throws {
+        let first = ConsentRegistrationClaim(label: "claim-a-\(UUID().uuidString)")
+        let second = ConsentRegistrationClaim(label: "claim-b-\(UUID().uuidString)")
+        try first.acquire()
+        try second.acquire()
+        first.release()
+        second.release()
+    }
+
+    @Test func validatorIsIdempotentForTheSameClaimAndReleaseFreesTheLabel() throws {
+        let env = TestEnvironment()
+        let key = try env.generateKey(label: "validator-\(UUID().uuidString)")
+        let token = generateJWT(sub: TestSub).string
+        let url = try #require(URL(string: "https://\(TestDomain)/me/v1"))
+        let claim = ConsentRegistrationClaim(label: key.label)
+        let validator = RegisterConsentSigningKeyValidator(token: token, url: url, key: key,
+                                                           environment: env.environment, claim: claim)
+        let rival = RegisterConsentSigningKeyValidator(token: token, url: url, key: key, environment: env.environment,
+                                                       claim: ConsentRegistrationClaim(label: key.label))
+
+        try validator.validate()
+        try validator.validate()
+        #expect(throws: ConsentSigningError.registrationInProgress) { try rival.validate() }
+        claim.release()
+        try rival.validate()
+        rival.claim.release()
     }
 
 }

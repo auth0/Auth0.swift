@@ -7,8 +7,8 @@ import Foundation
 /// Enclave, and Auth0 holds the public key. Generate a key with ``ConsentSigningKey/generate(label:protection:)``,
 /// then register it with ``registerKey(_:deviceIdentifier:)``.
 ///
-/// - Important: Every request in this sub-client needs an access token with a `sub` claim. Other tokens fail
-///   with ``ConsentSigningError/invalidAccessToken``, wrapped in a ``MyAccountError`` as its `cause`.
+/// - Important: Registering a key needs an access token with a `sub` claim. Other tokens fail with
+///   ``ConsentSigningError/invalidAccessToken``, wrapped in a ``MyAccountError`` as its `cause`.
 ///
 /// - Note: Custom ``Logger`` implementations receive the requests as they are, including the public key and the
 ///   device identifier in the body of the registration request. The default logger redacts them.
@@ -28,10 +28,15 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     /// identifier and the key can sign consents.
     ///
     /// The request fails before it is sent if the access token has no `sub` claim, if the key is no longer on
-    /// this device, or if the key is already registered from this device. In those cases the ``MyAccountError``
-    /// has a ``ConsentSigningError`` as its `cause`:
-    /// ``ConsentSigningError/invalidAccessToken``, ``ConsentSigningError/keyNotFound``,
-    /// ``ConsentSigningError/keyAlreadyRegistered`` or ``ConsentSigningError/keyBelongsToAnotherUser``.
+    /// this device, if the key is already registered from this device, or if a registration for the same key label
+    /// is already in progress in this app. In those cases the ``MyAccountError`` has a ``ConsentSigningError`` as
+    /// its `cause`: ``ConsentSigningError/invalidAccessToken``, ``ConsentSigningError/keyNotFound``,
+    /// ``ConsentSigningError/keyAlreadyRegistered``, ``ConsentSigningError/keyBelongsToAnotherUser`` or
+    /// ``ConsentSigningError/registrationInProgress``. A registration that has expired counts as not registered, so
+    /// the key can be registered again.
+    ///
+    /// Before sending the request, this reads the key from the Keychain and the Secure Enclave on the thread that
+    /// starts the request, which is the main actor when you use the `async` `start()`.
     ///
     /// ## Scopes Required
     ///
@@ -59,12 +64,14 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     ///     }
     /// ```
     ///
-    /// - Important: Don't call this method, ``deleteKey(by:)`` or any method that changes the key from multiple
-    ///   threads for the same key at the same time. There is no locking.
+    /// - Important: Registering the same key twice at the same time in this app fails with
+    ///   ``ConsentSigningError/registrationInProgress``. Don't call ``deleteKey(by:)`` or any method that changes
+    ///   the key from multiple threads for the same key at the same time. There is no locking for those.
     ///
     /// - Note: If Auth0 registers the key but this device fails to store the registration, the request fails with
     ///   a ``MyAccountError`` whose `cause` is ``ConsentSigningError/keychainOperationFailed`` and whose
-    ///   description includes the `kid`. The key can't sign yet. Delete that key with ``deleteKey(by:)``, then call
+    ///   description includes the `kid`. The registration is not stored on this device, so `registeredKid` is
+    ///   `nil` and the key can't sign yet. Delete that key with ``deleteKey(by:)``, then call
     ///   this method again. If you call it again without deleting the key first, the first key stays on Auth0 and
     ///   counts toward the key limit. Keys also expire.
     ///
@@ -135,7 +142,9 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     /// here for the same user.
     ///
     /// Auth0 deletes the key first. If that fails, the key on this device is left untouched. Deleting a key that
-    /// doesn't exist succeeds.
+    /// doesn't exist succeeds. The device is only cleaned up when the access token has a `sub` claim, which is
+    /// needed to check that the local key belongs to the same user. Without it, the request still succeeds and
+    /// the key on this device is left untouched.
     ///
     /// ## Scopes Required
     ///

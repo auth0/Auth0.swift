@@ -5,8 +5,9 @@ public protocol Logger: Sendable {
 
     /// Log an HTTP request.
     ///
-    /// - Important: The request is delivered as it is, including its body and headers. The default logger redacts
-    ///   sensitive values from the body before printing it, a custom implementation must do the same.
+    /// - Important: A custom logger receives the request as it is, including its body and headers. The default
+    ///   logger redacts known sensitive fields from JSON bodies before printing them: tokens, secrets, passwords,
+    ///   one-time codes and the consent signing key fields. Other values are printed as they are.
     func trace(request: URLRequest, session: URLSession)
 
     /// Log an HTTP response.

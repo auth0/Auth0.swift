@@ -4,7 +4,10 @@ import Foundation
 struct SensitiveDataRedactor {
     
     /// List of sensitive keys that should be redacted.
-    private static let sensitiveKeys: Set<String> = ["access_token", "id_token", "refresh_token", "jwk", "device_identifier"]
+    private static let sensitiveKeys: Set<String> = [
+        "access_token", "id_token", "refresh_token", "jwk", "device_identifier",
+        "password", "client_secret", "otp", "mfa_token", "code_verifier", "recovery_code", "subject_token"
+    ]
     
     /// Redacts sensitive fields from a JSON string in the response body.
     ///

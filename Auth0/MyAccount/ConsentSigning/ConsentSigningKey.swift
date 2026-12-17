@@ -38,15 +38,17 @@ public struct ConsentSigningKey: Sendable {
     let environment: ConsentSigningEnvironment
 
     /// The identifier Auth0 assigned to the key when it was registered from this device, or `nil` if the key is not
-    /// registered.
+    /// registered. A registration that has expired counts as not registered.
     public var registeredKid: String? {
         return (try? registration())?.kid
     }
 
-    // The stored registration, only if it belongs to this exact public key. Throws if the metadata can't be read.
+    // The stored registration, only if it belongs to this exact public key and has not expired. Throws if the
+    // metadata can't be read.
     private func registration() throws(ConsentSigningError) -> ConsentKeyMetadataStore.Metadata? {
         guard let metadata = try environment.metadataStore.metadata(forLabel: label),
-              metadata.thumbprint == ECPublicKey(from: publicKey).thumbprint() else { return nil }
+              metadata.thumbprint == ECPublicKey(from: publicKey).thumbprint(),
+              !metadata.isExpired(at: environment.now()) else { return nil }
         return metadata
     }
 

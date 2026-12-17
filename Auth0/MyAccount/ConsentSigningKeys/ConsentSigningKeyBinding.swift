@@ -14,9 +14,13 @@ struct KeyOwner: Equatable, Sendable {
     }
 
     init(token: String, url: URL) throws(ConsentSigningError) {
-        guard let host = url.host?.lowercased(),
-              let jwt = try? decode(jwt: token),
-              let sub = jwt.subject, !sub.isEmpty else {
+        let jwt: JWT
+        do {
+            jwt = try decode(jwt: token)
+        } catch {
+            throw ConsentSigningError(code: .invalidAccessToken, cause: error)
+        }
+        guard let host = url.host?.lowercased(), let sub = jwt.subject, !sub.isEmpty else {
             throw ConsentSigningError.invalidAccessToken
         }
         self.domain = host
@@ -29,12 +33,49 @@ struct KeyOwner: Equatable, Sendable {
 
 }
 
+// Allows one registration at a time per key label in this process. Each `registerKey` call has its own claim: its
+// validator acquires it and its handler releases it.
+final class ConsentRegistrationClaim: @unchecked Sendable {
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var heldLabels = Set<String>()
+
+    private let label: String
+    private var isHeld = false // Guarded by `lock`.
+
+    init(label: String) {
+        self.label = label
+    }
+
+    // Acquiring a claim that this instance already holds succeeds, because a request validates again when it is
+    // retried.
+    func acquire() throws(ConsentSigningError) {
+        let acquired = Self.lock.withLock {
+            if isHeld { return true }
+            guard Self.heldLabels.insert(label).inserted else { return false }
+            isHeld = true
+            return true
+        }
+        guard acquired else { throw ConsentSigningError.registrationInProgress }
+    }
+
+    func release() {
+        Self.lock.withLock {
+            guard isHeld else { return }
+            Self.heldLabels.remove(label)
+            isHeld = false
+        }
+    }
+
+}
+
 struct RegisterConsentSigningKeyValidator: RequestValidator {
 
     let token: String
     let url: URL
     let key: ConsentSigningKey
     let environment: ConsentSigningEnvironment
+    let claim: ConsentRegistrationClaim
 
     func validate() throws {
         let owner = try KeyOwner(token: token, url: url)
@@ -45,20 +86,12 @@ struct RegisterConsentSigningKeyValidator: RequestValidator {
         else { throw ConsentSigningError.keyNotFound }
 
         if let metadata = try environment.metadataStore.metadata(forLabel: key.label),
-           metadata.thumbprint == ECPublicKey(from: key.publicKey).thumbprint() {
+           metadata.thumbprint == ECPublicKey(from: key.publicKey).thumbprint(),
+           !metadata.isExpired(at: environment.now()) {
             throw owner.owns(metadata) ? ConsentSigningError.keyAlreadyRegistered : ConsentSigningError.keyBelongsToAnotherUser
         }
-    }
 
-}
-
-struct DeleteConsentSigningKeyValidator: RequestValidator {
-
-    let token: String
-    let url: URL
-
-    func validate() throws {
-        _ = try KeyOwner(token: token, url: url)
+        try claim.acquire()
     }
 
 }

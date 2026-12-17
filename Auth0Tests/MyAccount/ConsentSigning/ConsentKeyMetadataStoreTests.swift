@@ -37,6 +37,32 @@ struct ConsentKeyMetadataStoreTests {
         #expect(try store.label(forKid: "csk_1") == "a")
     }
 
+    @Test func overwritingWithANewKidRemovesTheOldIndex() throws {
+        try store.save(metadata, forLabel: "a")
+        let newer = ConsentKeyMetadataStore.Metadata(kid: "csk_2", domain: "d", sub: "s", thumbprint: "t", expiresAt: nil)
+        try store.save(newer, forLabel: "a")
+        #expect(storage.keys == ["label:a", "kid:csk_2"])
+        #expect(try store.label(forKid: "csk_1") == nil)
+        #expect(try store.label(forKid: "csk_2") == "a")
+    }
+
+    @Test func overwritingWithTheSameKidKeepsTheIndex() throws {
+        try store.save(metadata, forLabel: "a")
+        try store.save(metadata, forLabel: "a")
+        #expect(storage.keys == ["label:a", "kid:csk_1"])
+    }
+
+    @Test func expiryIsInclusiveAndOptional() {
+        let now = Date(timeIntervalSince1970: 1000)
+        func value(_ expiresAt: Date?) -> ConsentKeyMetadataStore.Metadata {
+            .init(kid: "k", domain: "d", sub: "s", thumbprint: "t", expiresAt: expiresAt)
+        }
+        #expect(!value(nil).isExpired(at: now))
+        #expect(!value(Date(timeIntervalSince1970: 1001)).isExpired(at: now))
+        #expect(value(Date(timeIntervalSince1970: 1000)).isExpired(at: now))
+        #expect(value(Date(timeIntervalSince1970: 999)).isExpired(at: now))
+    }
+
     @Test func deleteRemovesEntryAndIndex() throws {
         try store.save(metadata, forLabel: "a")
         try store.delete(forLabel: "a")

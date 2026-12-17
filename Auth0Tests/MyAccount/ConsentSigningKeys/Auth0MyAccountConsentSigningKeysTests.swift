@@ -23,11 +23,12 @@ private final class FailingMetadataStorage: ConsentMetadataStorage, @unchecked S
     let base = InMemoryMetadataStorage()
     var failsSet = false
     var failsRemove = false
+    var failsKidIndex = false
 
     func value(forKey key: String) throws -> String? { try base.value(forKey: key) }
 
     func setValue(_ value: String, forKey key: String) throws {
-        if failsSet { throw URLError(.cannotWriteToFile) }
+        if failsSet || (failsKidIndex && key.hasPrefix("kid:")) { throw URLError(.cannotWriteToFile) }
         try base.setValue(value, forKey: key)
     }
 
@@ -242,6 +243,87 @@ struct Auth0MyAccountConsentSigningKeysTests {
         #expect(key.registeredKid == nil)
     }
 
+    @Test func registerRollsBackTheLabelEntryWhenTheIndexWriteFails() async throws {
+        let storage = FailingMetadataStorage()
+        var environment = env.environment
+        environment.metadataStore = ConsentKeyMetadataStore(storage: storage)
+        let key = try ConsentSigningKey.generate(label: "key", protection: .biometric, environment: environment)
+        storage.failsKidIndex = true
+        stub(status: 201, body: keyJSON())
+
+        let error = await failure(of: client(environment: environment).registerKey(key, deviceIdentifier: "d"))
+
+        let cause = try #require(error?.cause as? ConsentSigningError)
+        #expect(ConsentSigningError.keychainOperationFailed ~= cause)
+        #expect(cause.debugDescription.contains(TestKid))
+        #expect(try environment.metadataStore.metadata(forLabel: "key") == nil)
+        #expect(key.registeredKid == nil)
+        #expect(storage.base.keys.isEmpty)
+    }
+
+    @Test func registerOverwritingAnOldKidRemovesItsIndex() async throws {
+        let key = try env.generateKey()
+        try env.metadataStore.save(.init(kid: "csk_old", domain: TestDomain, sub: TestSub,
+                                         thumbprint: ECPublicKey(from: key.publicKey).thumbprint(),
+                                         expiresAt: TestNow.addingTimeInterval(-1)),
+                                   forLabel: "key")
+        stub(status: 201, body: keyJSON())
+
+        _ = try await client().registerKey(key, deviceIdentifier: "d").start()
+
+        #expect(try env.metadataStore.label(forKid: "csk_old") == nil)
+        #expect(try env.metadataStore.label(forKid: TestKid) == "key")
+        #expect(key.registeredKid == TestKid)
+    }
+
+    @Test func registerAllowsAnExpiredRegistration() async throws {
+        let key = try env.generateKey()
+        let metadata = env.metadata(for: key, kid: "csk_old")
+        try env.metadataStore.save(.init(kid: metadata.kid, domain: "other.auth0.com", sub: "auth0|someone-else",
+                                         thumbprint: metadata.thumbprint, expiresAt: TestNow.addingTimeInterval(-1)),
+                                   forLabel: "key")
+        #expect(key.registeredKid == nil)
+        stub(status: 201, body: keyJSON())
+
+        _ = try await client().registerKey(key, deviceIdentifier: "d").start()
+
+        #expect(Mock.captured.count == 1)
+        #expect(key.registeredKid == TestKid)
+        #expect(try env.metadataStore.metadata(forLabel: "key")?.sub == TestSub)
+    }
+
+    @Test func registerFailsWhileAnotherRegistrationForTheLabelIsInProgress() async throws {
+        let key = try env.generateKey()
+        stub(status: 201, body: keyJSON())
+        let claim = ConsentRegistrationClaim(label: key.label)
+        try claim.acquire()
+
+        let error = await failure(of: client().registerKey(key, deviceIdentifier: "d"))
+        #expect(error?.cause as? ConsentSigningError == .registrationInProgress)
+        #expect(Mock.captured.isEmpty)
+
+        claim.release()
+        _ = try await client().registerKey(key, deviceIdentifier: "d").start()
+        #expect(Mock.captured.count == 1)
+    }
+
+    @Test func registerReleasesTheClaimAfterSuccessAndAfterFailure() async throws {
+        let key = try env.generateKey()
+
+        stub(status: 403, body: errorJSON(status: 403, code: "A0E-403-0003", title: "Forbidden"))
+        #expect(await failure(of: client().registerKey(key, deviceIdentifier: "d")) != nil)
+        let afterFailure = ConsentRegistrationClaim(label: key.label)
+        try afterFailure.acquire()
+        afterFailure.release()
+
+        stub(status: 201, body: keyJSON())
+        _ = try await client().registerKey(key, deviceIdentifier: "d").start()
+        #expect(key.registeredKid == TestKid)
+        let afterSuccess = ConsentRegistrationClaim(label: key.label)
+        try afterSuccess.acquire()
+        afterSuccess.release()
+    }
+
     // MARK: - Get
 
     @Test func getKeysDecodesList() async throws {
@@ -354,13 +436,18 @@ struct Auth0MyAccountConsentSigningKeysTests {
         #expect(Mock.captured.count == 1)
     }
 
-    @Test func deleteFailsInvalidAccessToken() async {
+    @Test func deleteWithoutSubSendsDeleteAndLeavesTheLocalKeyUntouched() async throws {
+        _ = try env.generateRegisteredKey()
         stub(status: 204)
 
-        let error = await failure(of: client(token: "opaque-token").deleteKey(by: TestKid))
+        try await client(token: "opaque-token").deleteKey(by: TestKid).start()
 
-        #expect(error?.cause as? ConsentSigningError == .invalidAccessToken)
-        #expect(Mock.captured.isEmpty)
+        let request = try #require(Mock.captured.first).request
+        #expect(Mock.captured.count == 1)
+        #expect(request.httpMethod == "DELETE")
+        #expect(request.url?.path == "/me/v1/consent-signing-keys/\(TestKid)")
+        #expect(env.keyStore.contains(label: "key"))
+        #expect(try env.metadataStore.metadata(forLabel: "key")?.kid == TestKid)
     }
 
     @Test func deleteLocalFailureSurfacesError() async throws {

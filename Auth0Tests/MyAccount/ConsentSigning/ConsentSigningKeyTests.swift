@@ -121,6 +121,24 @@ struct ConsentSigningKeyTests {
         #expect(key.registeredKid == nil)
     }
 
+    @Test func registeredKidNilWhenRegistrationExpired() throws {
+        let key = try env.generateKey()
+        var metadata = env.metadata(for: key)
+        metadata = .init(kid: metadata.kid, domain: metadata.domain, sub: metadata.sub, thumbprint: metadata.thumbprint,
+                         expiresAt: TestNow.addingTimeInterval(-1))
+        try env.metadataStore.save(metadata, forLabel: "key")
+        #expect(key.registeredKid == nil)
+    }
+
+    @Test func registeredKidSurvivesUntilExpiry() throws {
+        let key = try env.generateKey()
+        var metadata = env.metadata(for: key)
+        metadata = .init(kid: metadata.kid, domain: metadata.domain, sub: metadata.sub, thumbprint: metadata.thumbprint,
+                         expiresAt: TestNow.addingTimeInterval(60))
+        try env.metadataStore.save(metadata, forLabel: "key")
+        #expect(key.registeredKid == TestKid)
+    }
+
     @Test func registeredKidNilWhenMetadataIsCorrupt() throws {
         let key = try env.generateKey()
         try env.storage.setValue("not json", forKey: "label:key")
@@ -146,6 +164,17 @@ struct ConsentSigningKeyTests {
         let key = try env.generateRegisteredKey()
         let consent = try makeConsent(details: details)
         await #expect(throws: ConsentSigningError.nothingToSign) { try await key.sign(consent, reason: "r") }
+        #expect(env.provider.recorder.reasons.isEmpty)
+    }
+
+    @Test func signThrowsKeyNotRegisteredWhenRegistrationExpired() async throws {
+        let key = try env.generateKey()
+        let metadata = env.metadata(for: key)
+        try env.metadataStore.save(.init(kid: metadata.kid, domain: metadata.domain, sub: metadata.sub,
+                                         thumbprint: metadata.thumbprint, expiresAt: TestNow.addingTimeInterval(-1)),
+                                   forLabel: "key")
+        let consent = try makeConsent()
+        await #expect(throws: ConsentSigningError.keyNotRegistered) { try await key.sign(consent, reason: "r") }
         #expect(env.provider.recorder.reasons.isEmpty)
     }
 
