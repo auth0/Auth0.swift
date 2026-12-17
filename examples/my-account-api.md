@@ -1523,8 +1523,6 @@ In these cases the `MyAccountError` has the `ConsentSigningError` as its `cause`
 
 > **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The registration isn't stored on the device, so `registeredKid` is `nil` and the key can't sign yet. Delete that key from Auth0 with `deleteKey(by:)`, then call `registerKey` again. If you register again without deleting it first, the first key stays on Auth0 and counts toward the key limit. Registered keys also expire.
 
-> **Note:** Auth0 allows a limited number of registered keys per user, currently 8. Above the limit, registration fails with a `MyAccountError` whose `statusCode` is `422`. Delete keys the user no longer uses with `deleteKey(by:)`, and find them with `getKeys()`.
-
 #### Get the registered keys
 
 ```swift
