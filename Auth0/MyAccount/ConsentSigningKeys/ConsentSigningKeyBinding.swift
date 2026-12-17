@@ -33,26 +33,42 @@ struct KeyOwner: Equatable, Sendable {
 
 }
 
+// The key labels with a registration in progress in this process.
+// @unchecked is safe here: `heldLabels` is only accessed on `queue`.
+final class ConsentRegistrationRegistry: @unchecked Sendable {
+
+    static let shared = ConsentRegistrationRegistry()
+
+    private let queue = DispatchQueue(label: "com.auth0.sdk.consent-registration")
+    private var heldLabels = Set<String>()
+
+    // Runs `body` on the serial queue, so claims for the same label can't interleave.
+    func sync<T>(_ body: (inout Set<String>) -> T) -> T {
+        return queue.sync { body(&heldLabels) }
+    }
+
+}
+
 // Allows one registration at a time per key label in this process. Each `registerKey` call has its own claim: its
 // validator acquires it and its handler releases it.
+// @unchecked is safe here: `isHeld` is only accessed on the registry's queue.
 final class ConsentRegistrationClaim: @unchecked Sendable {
 
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var heldLabels = Set<String>()
-
     private let label: String
-    private var isHeld = false // Guarded by `lock`.
+    private let registry: ConsentRegistrationRegistry
+    private var isHeld = false
 
-    init(label: String) {
+    init(label: String, registry: ConsentRegistrationRegistry = .shared) {
         self.label = label
+        self.registry = registry
     }
 
     // Acquiring a claim that this instance already holds succeeds, because a request validates again when it is
     // retried.
     func acquire() throws(ConsentSigningError) {
-        let acquired = Self.lock.withLock {
+        let acquired = registry.sync { heldLabels in
             if isHeld { return true }
-            guard Self.heldLabels.insert(label).inserted else { return false }
+            guard heldLabels.insert(label).inserted else { return false }
             isHeld = true
             return true
         }
@@ -60,9 +76,9 @@ final class ConsentRegistrationClaim: @unchecked Sendable {
     }
 
     func release() {
-        Self.lock.withLock {
+        registry.sync { heldLabels in
             guard isHeld else { return }
-            Self.heldLabels.remove(label)
+            heldLabels.remove(label)
             isHeld = false
         }
     }
