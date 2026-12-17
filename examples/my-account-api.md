@@ -1370,6 +1370,8 @@ do {
 
 The label identifies the key on this device, and each label holds one key. If more than one user can log in on the same device, use a different label for each user, for example based on the user ID. Otherwise the users share one key, and signing fails for every user except the one who registered it.
 
+Logging out doesn't delete the key, so the user can sign again after logging back in without registering a new key. To remove a user's key, for example when they stop using the device, delete it with [`deleteKey(by:)`](#delete-a-registered-key).
+
 ```swift
 let credentialsManager = CredentialsManager(authentication: Auth0.authentication())
 
@@ -1457,11 +1459,14 @@ Register the public key of a [consent signing key](#consent-signing-key-on-this-
 
 #### Enable consent signing on this device
 
-Generate a key, then register it with Auth0.
+Load the current user's key, or generate one if there is none, then register it with Auth0 if it isn't registered yet. Build the label from the user ID, as shown in [Choose a label](#choose-a-label).
 
 ```swift
 do {
-    let key = try ConsentSigningKey.generate(label: "default", protection: .biometric)
+    let label = "consent-\(userID)"
+    let key = try ConsentSigningKey.load(label: label)
+        ?? ConsentSigningKey.generate(label: label, protection: .biometric)
+    guard key.registeredKid == nil else { return } // Already registered from this device
 
     Auth0
         .myAccount(token: apiCredentials.accessToken)
@@ -1486,7 +1491,11 @@ do {
 
 ```swift
 do {
-    let key = try ConsentSigningKey.generate(label: "default", protection: .biometric)
+    let label = "consent-\(userID)"
+    let key = try ConsentSigningKey.load(label: label)
+        ?? ConsentSigningKey.generate(label: label, protection: .biometric)
+    guard key.registeredKid == nil else { return } // Already registered from this device
+
     let registeredKey = try await Auth0
         .myAccount(token: apiCredentials.accessToken)
         .consentSigningKeys
@@ -1509,7 +1518,9 @@ In these cases the `MyAccountError` has the `ConsentSigningError` as its `cause`
 
 > **Important:** Don't call `registerKey(_:deviceIdentifier:)`, `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently for the same key.
 
-> **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The key can't sign yet. Call `registerKey` again, or find the orphaned key with `getKeys()` and delete it with `deleteKey(by:)`. Registered keys also expire.
+> **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The key can't sign yet. Delete that key from Auth0 with `deleteKey(by:)`, then call `registerKey` again. If you register again without deleting it first, the first key stays on Auth0 and counts toward the key limit. Registered keys also expire.
+
+> **Note:** Auth0 allows a limited number of registered keys per user, currently 8. Above the limit, registration fails with a `MyAccountError` whose `statusCode` is `422`. Delete keys the user no longer uses with `deleteKey(by:)`, and find them with `getKeys()`.
 
 #### Get the registered keys
 

@@ -40,7 +40,10 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     /// ## Usage
     ///
     /// ```swift
-    /// let key = try ConsentSigningKey.generate(label: "default", protection: .biometric)
+    /// let label = "consent-\(userID)"
+    /// let key = try ConsentSigningKey.load(label: label)
+    ///     ?? ConsentSigningKey.generate(label: label, protection: .biometric)
+    /// guard key.registeredKid == nil else { return } // Already registered from this device
     ///
     /// Auth0
     ///     .myAccount(token: apiCredentials.accessToken)
@@ -61,8 +64,12 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     ///
     /// - Note: If Auth0 registers the key but this device fails to store the registration, the request fails with
     ///   a ``MyAccountError`` whose `cause` is ``ConsentSigningError/keychainOperationFailed`` and whose
-    ///   description includes the `kid`. The key can't sign yet. Call this method again, or find the key with
-    ///   ``getKeys()`` and delete it with ``deleteKey(by:)``. Keys also expire.
+    ///   description includes the `kid`. The key can't sign yet. Delete that key with ``deleteKey(by:)``, then call
+    ///   this method again. If you call it again without deleting the key first, the first key stays on Auth0 and
+    ///   counts toward the key limit. Keys also expire.
+    ///
+    /// - Note: Auth0 allows a limited number of registered keys per user, currently 8. Above the limit, the request
+    ///   fails with a ``MyAccountError`` whose ``MyAccountError/statusCode`` is `422`.
     ///
     /// - Parameters:
     ///   - key:              The key to register.
