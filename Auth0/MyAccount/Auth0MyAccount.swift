@@ -21,6 +21,17 @@ struct Auth0MyAccount: MyAccount {
                                                    dpop: self.dpop)
     }
 
+    #if WEB_AUTH_PLATFORM
+    var consentSigningKeys: MyAccountConsentSigningKeys {
+        return Auth0MyAccountConsentSigningKeys(token: self.token,
+                                                url: self.url,
+                                                session: self.session,
+                                                auth0ClientInfo: self.auth0ClientInfo,
+                                                logger: self.logger,
+                                                dpop: self.dpop)
+    }
+    #endif
+
     init(token: String,
          url: URL,
          session: URLSession = .shared,
