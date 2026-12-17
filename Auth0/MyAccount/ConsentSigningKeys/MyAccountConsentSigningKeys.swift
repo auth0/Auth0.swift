@@ -10,8 +10,8 @@ import Foundation
 /// - Important: Registering a key needs an access token with a `sub` claim. Other tokens fail with
 ///   ``ConsentSigningError/invalidAccessToken``, wrapped in a ``MyAccountError`` as its `cause`.
 ///
-/// - Note: Custom ``Logger`` implementations receive the requests as they are, including the public key and the
-///   device identifier in the body of the registration request. The default logger redacts them.
+/// - Note: ``Logger`` implementations receive the requests as they are, including the public key and the device
+///   identifier in the body of the registration request.
 ///
 /// This API is currently in Early Access and might change before General Availability.
 ///
