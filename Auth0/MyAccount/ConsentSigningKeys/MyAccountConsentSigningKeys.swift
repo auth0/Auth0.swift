@@ -76,9 +76,6 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     ///   this method again. If you call it again without deleting the key first, the first key stays on Auth0 and
     ///   counts toward the key limit. Keys also expire.
     ///
-    /// - Note: Auth0 allows a limited number of registered keys per user, currently 8. Above the limit, the request
-    ///   fails with a ``MyAccountError`` whose ``MyAccountError/statusCode`` is `422`.
-    ///
     /// - Parameters:
     ///   - key:              The key to register.
     ///   - deviceIdentifier: An identifier for this device, shown when listing the registered keys.
