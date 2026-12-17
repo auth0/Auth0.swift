@@ -1521,6 +1521,8 @@ In these cases the `MyAccountError` has the `ConsentSigningError` as its `cause`
 
 > **Important:** A second `registerKey(_:deviceIdentifier:)` call for the same key, while the first is still running, fails with `ConsentSigningError.registrationInProgress`. This covers separate calls only: don't start the same returned request more than once. Don't call `deleteKey(by:)` or `ConsentSigningKey.delete(label:)` concurrently with other calls for the same key. There is no locking for those.
 
+> **Warning:** Don't override `jwk` or `device_identifier` with `parameters(_:)` on the registration request. Pass the device identifier as `deviceIdentifier`. Overriding `jwk` registers a different public key than the one this device stores, so every signature with this key fails.
+
 > **Note:** If Auth0 registers the key but the device fails to store the registration, the request fails with a `MyAccountError` whose `cause` is a `ConsentSigningError.keychainOperationFailed` that includes the key identifier. The registration isn't stored on the device, so `registeredKid` is `nil` and the key can't sign yet. Delete that key from Auth0 with `deleteKey(by:)`, then call `registerKey` again. If you register again without deleting it first, the first key stays on Auth0 and counts toward the key limit. Registered keys also expire.
 
 #### Get the registered keys

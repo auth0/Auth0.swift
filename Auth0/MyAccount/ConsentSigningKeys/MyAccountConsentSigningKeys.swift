@@ -69,6 +69,10 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     ///   returned request more than once. Don't call ``deleteKey(by:)`` or any method that changes
     ///   the key from multiple threads for the same key at the same time. There is no locking for those.
     ///
+    /// - Warning: Don't override `jwk` or `device_identifier` with ``Requestable/parameters(_:)``. Pass the device
+    ///   identifier as `deviceIdentifier`. Overriding `jwk` registers a different public key than the one this
+    ///   device stores, so every signature with this key fails.
+    ///
     /// - Note: If Auth0 registers the key but this device fails to store the registration, the request fails with
     ///   a ``MyAccountError`` whose `cause` is ``ConsentSigningError/keychainOperationFailed`` and whose
     ///   description includes the `kid`. The registration is not stored on this device, so `registeredKid` is
