@@ -1611,7 +1611,7 @@ Auth0
     .start { result in
         switch result {
         case .success(let consents):
-            print("Obtained consents: \(consents)")
+            print("Obtained \(consents.count) consents")
         case .failure(let error):
             print("Failed with: \(error)")
         }
@@ -1630,7 +1630,7 @@ Auth0
     .start { result in
         switch result {
         case .success(let consent):
-            print("Obtained consent: \(consent)")
+            print("Obtained consent: \(consent.id)")
         case .failure(let error):
             print("Failed with: \(error)")
         }
