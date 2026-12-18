@@ -1718,6 +1718,8 @@ Before an approval is sent, the SDK checks that the signing key belongs to the c
 - `ConsentSigningError.invalidAccessToken`: the access token is not a JWT, or has no `sub` claim.
 - `ConsentSigningError.keyNotRegistered`: the key of the signature is not registered on this device, or its registration has expired.
 - `ConsentSigningError.keyBelongsToAnotherUser`: the key was registered by another user, or for another domain.
+- `ConsentSigningError.keychainOperationFailed`: the registration of the key could not be read.
+- `ConsentSigningError.signatureForAnotherConsent`: the signature was made for a different consent than the one being approved.
 
 ---
 

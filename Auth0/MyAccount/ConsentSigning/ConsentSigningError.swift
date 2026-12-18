@@ -23,6 +23,7 @@ public struct ConsentSigningError: Auth0Error, Sendable {
         case keyAlreadyRegistered
         case keyBelongsToAnotherUser
         case invalidAccessToken
+        case signatureForAnotherConsent
         case registrationInProgress
         case keychainOperationFailed(String)
         case cryptoOperationFailed(String)
@@ -90,6 +91,9 @@ public struct ConsentSigningError: Auth0Error, Sendable {
     /// error is available as the ``Auth0Error/cause-9wuyi``.
     public static let invalidAccessToken: ConsentSigningError = .init(code: .invalidAccessToken)
 
+    /// The signature was made for a different consent than the one being approved.
+    public static let signatureForAnotherConsent: ConsentSigningError = .init(code: .signatureForAnotherConsent)
+
     /// A registration for the key is already in progress in this app.
     public static let registrationInProgress: ConsentSigningError = .init(code: .registrationInProgress)
 
@@ -124,6 +128,7 @@ extension ConsentSigningError {
         case .keyAlreadyRegistered: return "The consent signing key is already registered with Auth0 from this device."
         case .keyBelongsToAnotherUser: return "The consent signing key is registered with Auth0 for a different user or domain."
         case .invalidAccessToken: return "The access token is not a JWT, or it has no sub claim."
+        case .signatureForAnotherConsent: return "The signature was made for a different consent."
         case .registrationInProgress: return "A registration for this consent signing key is already in progress."
         case .keychainOperationFailed(let message): return message.isEmpty ? "A Keychain operation failed." : message
         case .cryptoOperationFailed(let message): return message.isEmpty ? "A cryptographic operation failed." : message

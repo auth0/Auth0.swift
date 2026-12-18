@@ -83,9 +83,11 @@ public protocol MyAccountConsents: MyAccountClient {
     /// Approves a consent with a signature made by a consent signing key registered by the current user.
     ///
     /// The request fails before it is sent if the access token has no `sub` claim, or if the signing key is not
-    /// registered on this device, has expired, or belongs to another user or domain. In those cases the
-    /// ``MyAccountError`` has a ``ConsentSigningError`` as its `cause`: ``ConsentSigningError/invalidAccessToken``,
-    /// ``ConsentSigningError/keyNotRegistered`` or ``ConsentSigningError/keyBelongsToAnotherUser``.
+    /// registered on this device, has expired, or belongs to another user or domain, if the registration can't be
+    /// read, or if the signature was made for a different consent. In those cases the ``MyAccountError`` has a
+    /// ``ConsentSigningError`` as its `cause`: ``ConsentSigningError/invalidAccessToken``,
+    /// ``ConsentSigningError/keyNotRegistered``, ``ConsentSigningError/keyBelongsToAnotherUser``,
+    /// ``ConsentSigningError/keychainOperationFailed`` or ``ConsentSigningError/signatureForAnotherConsent``.
     ///
     /// Approving a consent that was already decided, or that has expired, fails with a ``MyAccountError`` whose
     /// `statusCode` is `409`. An unknown consent fails with `404`.

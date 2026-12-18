@@ -221,7 +221,8 @@ public struct ConsentSigningKey: Sendable {
         switch result {
         case .success(let signature):
             return ConsentSignature(jws: ConsentJWS.compact(signingInput: signingInput, signature: signature),
-                                    kid: kid)
+                                    kid: kid,
+                                    consentId: consent.id)
         case .failure(let error):
             throw error
         }
