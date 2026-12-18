@@ -364,6 +364,24 @@ struct Auth0MyAccountConsentSigningKeysTests {
         #expect(key.kid == TestKid)
     }
 
+    @Test func getKeyPercentEncodesTheKid() async throws {
+        stub(status: 200, body: keyJSON())
+
+        _ = try await client().getKey(by: "a/b").start()
+
+        let url = try #require(Mock.captured.first?.request.url)
+        #expect(url.absoluteString == "https://\(TestDomain)/me/v1/consent-signing-keys/a%2Fb")
+    }
+
+    @Test func deleteKeyPercentEncodesTheKid() async throws {
+        stub(status: 204)
+
+        try await client().deleteKey(by: "a/b").start()
+
+        let url = try #require(Mock.captured.first?.request.url)
+        #expect(url.absoluteString == "https://\(TestDomain)/me/v1/consent-signing-keys/a%2Fb")
+    }
+
     @Test func getKey404MapsToMyAccountError() async {
         stub(status: 404, body: errorJSON(status: 404, code: "not_found", title: "Not Found"))
 

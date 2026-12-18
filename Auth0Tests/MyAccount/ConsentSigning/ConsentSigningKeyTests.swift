@@ -212,6 +212,7 @@ struct ConsentSigningKeyTests {
         let signature = try await key.sign(consent, reason: "Confirm payment")
 
         #expect(signature.kid == TestKid)
+        #expect(signature.consentId == consent.id)
         let parts = signature.jws.split(separator: ".").map(String.init)
         #expect(parts.count == 3)
 

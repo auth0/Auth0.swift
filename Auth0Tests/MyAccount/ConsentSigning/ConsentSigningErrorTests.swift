@@ -8,7 +8,8 @@ struct ConsentSigningErrorTests {
     private static let allErrors: [ConsentSigningError] = [
         .hardwareUnavailable, .biometricUnavailable, .passcodeNotSet, .keyNotFound, .keyAlreadyExists,
         .keyNotRegistered, .keyInvalidated, .signingCancelled, .lockedOut, .consentExpired, .nothingToSign,
-        .keyAlreadyRegistered, .keyBelongsToAnotherUser, .invalidAccessToken, .registrationInProgress,
+        .keyAlreadyRegistered, .keyBelongsToAnotherUser, .invalidAccessToken, .signatureForAnotherConsent,
+        .registrationInProgress,
         .keychainOperationFailed, .cryptoOperationFailed, .unknown
     ]
 
