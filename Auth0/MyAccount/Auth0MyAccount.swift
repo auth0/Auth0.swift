@@ -30,6 +30,15 @@ struct Auth0MyAccount: MyAccount {
                                                 logger: self.logger,
                                                 dpop: self.dpop)
     }
+
+    var consents: MyAccountConsents {
+        return Auth0MyAccountConsents(token: self.token,
+                                      url: self.url,
+                                      session: self.session,
+                                      auth0ClientInfo: self.auth0ClientInfo,
+                                      logger: self.logger,
+                                      dpop: self.dpop)
+    }
     #endif
 
     init(token: String,
