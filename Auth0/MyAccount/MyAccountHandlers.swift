@@ -100,6 +100,51 @@ func getConsentSigningKeysDecodable(from result: Result<ResponseValue, MyAccount
         callback(.failure(MyAccountError(cause: error)))
     }
 }
+
+// The list comes wrapped in an object: `{"consents": [...]}`. A missing wrapper, or any invalid item, fails the call.
+func getConsentsDecodable(from result: Result<ResponseValue, MyAccountError>,
+                          callback: @Sendable (Result<[Consent], MyAccountError>) -> Void) {
+    do {
+        let response = try result.get()
+        guard let data = response.data else { return callback(.failure(MyAccountError(from: response))) }
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = object["consents"] as? [[String: Any]] else {
+            return callback(.failure(MyAccountError(cause: ConsentDecodingError.invalidConsentList)))
+        }
+        let consents = items.compactMap { Consent(json: $0) }
+        guard consents.count == items.count else {
+            return callback(.failure(MyAccountError(cause: ConsentDecodingError.invalidConsent)))
+        }
+        callback(.success(consents))
+    } catch let error as MyAccountError {
+        callback(.failure(error))
+    } catch {
+        callback(.failure(MyAccountError(cause: error)))
+    }
+}
+
+func getConsentDecodable(from result: Result<ResponseValue, MyAccountError>,
+                         callback: @Sendable (Result<Consent, MyAccountError>) -> Void) {
+    do {
+        let response = try result.get()
+        guard let data = response.data else { return callback(.failure(MyAccountError(from: response))) }
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let consent = Consent(json: object) else {
+            return callback(.failure(MyAccountError(cause: ConsentDecodingError.invalidConsent)))
+        }
+        callback(.success(consent))
+    } catch let error as MyAccountError {
+        callback(.failure(error))
+    } catch {
+        callback(.failure(MyAccountError(cause: error)))
+    }
+}
+
+// The cause of a `MyAccountError` when the consent response can't be decoded.
+enum ConsentDecodingError: Error, Equatable {
+    case invalidConsentList
+    case invalidConsent
+}
 #endif
 
 extension CodingUserInfoKey {

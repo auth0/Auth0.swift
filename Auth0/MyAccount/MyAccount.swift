@@ -115,6 +115,17 @@ public protocol MyAccount: MyAccountClient {
     ///
     /// This API is currently in Early Access and might change before General Availability.
     var consentSigningKeys: MyAccountConsentSigningKeys { get }
+
+    /// My Account API sub-client for retrieving the current user's consents and approving or denying them.
+    ///
+    /// Conforming types get a default implementation that uses `URLSession.shared`.
+    ///
+    /// - Important: The default implementation sends its requests with `URLSession.shared`. It ignores any custom
+    ///   session of a custom conformer, for example one that does certificate pinning. A custom conformer that uses
+    ///   its own session should implement this property.
+    ///
+    /// This API is currently in Early Access and might change before General Availability.
+    var consents: MyAccountConsents { get }
     #endif
 
     /// Currently supported version of the My Account API.
@@ -133,6 +144,16 @@ public extension MyAccount {
                                                 auth0ClientInfo: auth0ClientInfo,
                                                 logger: logger,
                                                 dpop: dpop)
+    }
+
+    /// The default consents sub-client. It sends its requests with `URLSession.shared`.
+    var consents: MyAccountConsents {
+        return Auth0MyAccountConsents(token: token,
+                                      url: url,
+                                      session: .shared,
+                                      auth0ClientInfo: auth0ClientInfo,
+                                      logger: logger,
+                                      dpop: dpop)
     }
 
 }

@@ -72,6 +72,7 @@ Each feature lives in its own file under [`examples/`](examples).
 - [Update the user profile [Beta]](examples/my-account-api.md#update-the-user-profile-beta)
 - [Consent signing key on this device [Limited Early Access]](examples/my-account-api.md#consent-signing-key-on-this-device-limited-early-access)
 - [Consent signing keys [Limited Early Access]](examples/my-account-api.md#consent-signing-keys-limited-early-access)
+- [Consents [Limited Early Access]](examples/my-account-api.md#consents-limited-early-access)
 - [My Account API client errors](examples/my-account-api.md#my-account-api-client-errors)
 
 ## [Logging](examples/logging.md)

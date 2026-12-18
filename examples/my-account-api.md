@@ -17,6 +17,7 @@
 - [Update the user profile \[Beta\]](#update-the-user-profile-beta)
 - [Consent signing key on this device \[Limited Early Access\]](#consent-signing-key-on-this-device-limited-early-access)
 - [Consent signing keys \[Limited Early Access\]](#consent-signing-keys-limited-early-access)
+- [Consents \[Limited Early Access\]](#consents-limited-early-access)
 - [My Account API client errors](#my-account-api-client-errors)
 
 Use the Auth0 My Account API to manage the current user's account.
@@ -1401,7 +1402,7 @@ do {
 
 #### Sign a consent
 
-Signing prompts the user to authenticate, using `reason` as the prompt text. The consent must not be expired, it must have authorization details, and the key must be registered with Auth0 from this device (`registeredKid` is not `nil`). Register the key with [`registerKey(_:deviceIdentifier:)`](#consent-signing-keys-limited-early-access). These checks happen before the prompt.
+Signing prompts the user to authenticate, using `reason` as the prompt text. The consent must not be expired, it must have authorization details, and the key must be registered with Auth0 from this device (`registeredKid` is not `nil`). Register the key with [`registerKey(_:deviceIdentifier:)`](#consent-signing-keys-limited-early-access). These checks happen before the prompt. To send the signature to Auth0, see [Consents](#consents-limited-early-access).
 
 ```swift
 do {
@@ -1585,6 +1586,138 @@ Auth0
 Requests fail with a `MyAccountError`. Server errors, for example `404` for an unknown key or `403` when the feature is not enabled for your tenant, arrive as returned by Auth0. Errors detected on the device arrive in the `cause` property as a `ConsentSigningError`.
 
 > **Note:** When logging is enabled, the registration request body is logged as it is, including the public key and the device identifier.
+
+---
+
+### Consents [Limited Early Access]
+
+> **Note:** This feature is in Limited Early Access and might change before General Availability.
+
+Retrieve the current user's consents, and approve or deny them. These requests are available in the `consents` sub-client of the My Account API client.
+
+#### Prerequisites
+
+- The My Account API access token needs the following scopes, depending on the request: `read:me:consents` to list or get consents, and `create:me:consents` to approve or deny a consent.
+- To approve a consent that requires signed consent, you need a [registered consent signing key](#consent-signing-keys-limited-early-access) on this device. A consent whose audience requires signed consent can only be approved with a signature. Denying a consent needs no signature.
+- To approve a consent, the access token must be a JWT with a `sub` claim.
+
+#### Get the pending consents
+
+```swift
+Auth0
+    .myAccount(token: apiCredentials.accessToken)
+    .consents
+    .getConsents()
+    .start { result in
+        switch result {
+        case .success(let consents):
+            print("Obtained consents: \(consents)")
+        case .failure(let error):
+            print("Failed with: \(error)")
+        }
+    }
+```
+
+> **Note:** If the response can't be decoded, or any of the consents in it is invalid, the request fails. No consent is dropped silently.
+
+#### Get a consent
+
+```swift
+Auth0
+    .myAccount(token: apiCredentials.accessToken)
+    .consents
+    .getConsent(by: "cns_a39aZZt4Vh7KRMbxZt8wVE")
+    .start { result in
+        switch result {
+        case .success(let consent):
+            print("Obtained consent: \(consent)")
+        case .failure(let error):
+            print("Failed with: \(error)")
+        }
+    }
+```
+
+#### Approve a consent
+
+Sign the consent with the [consent signing key](#sign-a-consent), then approve it with the signature.
+
+```swift
+do {
+    let signature = try await key.sign(consent, reason: "Approve payment")
+    let decision = try await Auth0
+        .myAccount(token: apiCredentials.accessToken)
+        .consents
+        .approve(consent, signature: signature)
+        .start()
+    print("Decision: \(decision.status)")
+} catch ConsentSigningError.signingCancelled {
+    print("The user cancelled the authentication")
+} catch {
+    print("Failed with: \(error)")
+}
+```
+
+<details>
+  <summary>Using completion closures</summary>
+
+```swift
+key.sign(consent, reason: "Approve payment") { result in
+    switch result {
+    case .success(let signature):
+        Auth0
+            .myAccount(token: apiCredentials.accessToken)
+            .consents
+            .approve(consent, signature: signature)
+            .start { result in
+                switch result {
+                case .success(let decision):
+                    print("Decision: \(decision.status)")
+                case .failure(let error):
+                    print("Failed with: \(error)")
+                }
+            }
+    case .failure(let error):
+        print("Failed with: \(error)")
+    }
+}
+```
+</details>
+
+> **Warning:** Don't override `decision`, `signature` or `kid` with `parameters(_:)` on the approval request.
+
+> **Note:** When logging is enabled, the approval request body is logged as it is, including the signature.
+
+#### Deny a consent
+
+Denying needs no signature.
+
+```swift
+Auth0
+    .myAccount(token: apiCredentials.accessToken)
+    .consents
+    .deny(consent)
+    .start { result in
+        switch result {
+        case .success(let decision):
+            print("Decision: \(decision.status)")
+        case .failure(let error):
+            print("Failed with: \(error)")
+        }
+    }
+```
+
+#### Errors
+
+Requests fail with a `MyAccountError`. Server errors arrive as returned by Auth0:
+
+- `404` for an unknown consent.
+- `409` when approving or denying a consent that was already decided, or that has expired.
+
+Before an approval is sent, the SDK checks that the signing key belongs to the current user. If a check fails, no request is sent and the `MyAccountError` has a `ConsentSigningError` as its `cause`:
+
+- `ConsentSigningError.invalidAccessToken`: the access token is not a JWT, or has no `sub` claim.
+- `ConsentSigningError.keyNotRegistered`: the key of the signature is not registered on this device, or its registration has expired.
+- `ConsentSigningError.keyBelongsToAnotherUser`: the key was registered by another user, or for another domain.
 
 ---
 
