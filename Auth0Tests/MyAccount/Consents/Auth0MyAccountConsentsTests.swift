@@ -88,7 +88,12 @@ struct Auth0MyAccountConsentsTests {
 
         let error = await failure(of: client().getConsents())
 
-        #expect(error?.cause as? ConsentDecodingError == .invalidConsentList)
+        guard case .dataCorrupted(let context) = error?.cause as? DecodingError else {
+            Issue.record("Expected a DecodingError.dataCorrupted")
+            return
+        }
+        #expect(context.codingPath.map(\.stringValue) == ["consents"])
+        #expect(context.debugDescription == "Expected an object with a \"consents\" array.")
     }
 
     @Test func getConsentsFailsWhenAnItemIsInvalid() async {
@@ -96,7 +101,13 @@ struct Auth0MyAccountConsentsTests {
 
         let error = await failure(of: client().getConsents())
 
-        #expect(error?.cause as? ConsentDecodingError == .invalidConsent)
+        guard case .dataCorrupted(let context) = error?.cause as? DecodingError else {
+            Issue.record("Expected a DecodingError.dataCorrupted")
+            return
+        }
+        #expect(context.codingPath.map(\.stringValue) == ["consents", "Index 1"])
+        #expect(context.codingPath.last?.intValue == 1)
+        #expect(context.debugDescription == "Invalid consent at index 1 (id: cns_2).")
     }
 
     @Test(arguments: [401, 403, 500])
@@ -130,12 +141,65 @@ struct Auth0MyAccountConsentsTests {
         #expect(url.absoluteString == "https://\(TestDomain)/me/v1/consents/a%2Fb%20c%25d")
     }
 
+    @Test func getConsentLeavesAPlainIdUnchanged() async throws {
+        stub(status: 200, body: Data(consentJSON(id: "cns_123").utf8))
+
+        _ = try await client().getConsent(by: "cns_123").start()
+
+        let url = try #require(Mock.captured.first?.request.url)
+        #expect(url.absoluteString == "https://\(TestDomain)/me/v1/consents/cns_123")
+    }
+
+    @Test func approveAndDenyPercentEncodeTheConsentIdInTheDecideURL() async throws {
+        try registerKey()
+        stub(status: 200, body: decisionJSON("approved"))
+        let slashed = try consent(id: "a/b")
+
+        _ = try await client().approve(slashed, signature: ConsentSignature(jws: "a.b.c", kid: TestKid)).start()
+        _ = try await client().deny(slashed).start()
+
+        #expect(Mock.captured.count == 2)
+        for captured in Mock.captured {
+            #expect(captured.request.url?.absoluteString == "https://\(TestDomain)/me/v1/consents/a%2Fb/decide")
+        }
+    }
+
+    @Test func approveFailsForASignatureMadeForAnotherConsent() async throws {
+        try registerKey()
+        stub(status: 200, body: decisionJSON("approved"))
+
+        let error = await failure(of: client().approve(try consent(id: "cns_1"),
+                                                       signature: ConsentSignature(jws: "a.b.c",
+                                                                                   kid: TestKid,
+                                                                                   consentId: "cns_2")))
+
+        #expect(error?.cause as? ConsentSigningError == .signatureForAnotherConsent)
+        #expect(Mock.captured.isEmpty)
+    }
+
+    @Test func approveAllowsASignatureMadeForTheSameConsentOrWithoutOne() async throws {
+        try registerKey()
+        stub(status: 200, body: decisionJSON("approved"))
+
+        _ = try await client().approve(try consent(id: "cns_1"),
+                                       signature: ConsentSignature(jws: "a.b.c", kid: TestKid, consentId: "cns_1")).start()
+        _ = try await client().approve(try consent(id: "cns_1"),
+                                       signature: ConsentSignature(jws: "a.b.c", kid: TestKid)).start()
+
+        #expect(Mock.captured.count == 2)
+    }
+
     @Test func getConsentFailsWithAnInvalidBody() async {
         stub(status: 200, body: Data("{\"id\":\"cns_1\"}".utf8))
 
         let error = await failure(of: client().getConsent(by: "cns_1"))
 
-        #expect(error?.cause as? ConsentDecodingError == .invalidConsent)
+        guard case .dataCorrupted(let context) = error?.cause as? DecodingError else {
+            Issue.record("Expected a DecodingError.dataCorrupted")
+            return
+        }
+        #expect(context.codingPath.isEmpty)
+        #expect(context.debugDescription == "Invalid consent (id: cns_1).")
     }
 
     @Test func getConsentMapsNotFound() async {
@@ -228,6 +292,8 @@ struct Auth0MyAccountConsentsTests {
         try env.metadataStore.save(.init(kid: "csk_new", domain: metadata.domain, sub: metadata.sub,
                                          thumbprint: metadata.thumbprint, expiresAt: nil),
                                    forLabel: "key")
+        // The index of the replaced kid was removed by `save`, add it back so the lookup finds the label.
+        try env.storage.setValue("key", forKey: "kid:csk_stored")
         stub(status: 200, body: decisionJSON("approved"))
 
         let error = await failure(of: client().approve(try consent(), signature: ConsentSignature(jws: "j", kid: "csk_stored")))

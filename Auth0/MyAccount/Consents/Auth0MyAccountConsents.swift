@@ -55,7 +55,12 @@ struct Auth0MyAccountConsents: MyAccountConsents {
     // MARK: - Decide
 
     func approve(_ consent: Consent, signature: ConsentSignature) -> any Requestable<ConsentDecision, MyAccountError> {
-        let validator = ConsentApprovalValidator(token: token, url: url, kid: signature.kid, environment: environment)
+        let validator = ConsentApprovalValidator(token: token,
+                                                 url: url,
+                                                 kid: signature.kid,
+                                                 consentId: consent.id,
+                                                 signatureConsentId: signature.consentId,
+                                                 environment: environment)
         let payload: [String: Any] = ["decision": "approve", "signature": signature.jws, "kid": signature.kid]
         return decide(consent, payload: payload, requestValidator: [validator])
     }
@@ -68,7 +73,7 @@ struct Auth0MyAccountConsents: MyAccountConsents {
                         payload: [String: Any],
                         requestValidator: [RequestValidator]) -> any Requestable<ConsentDecision, MyAccountError> {
         return Request(session: session,
-                       url: consentURL(consent.id).appending("decide"),
+                       url: consentURL(consent.id).appending(pathSegment: "decide"),
                        method: "POST",
                        requestValidator: requestValidator,
                        handle: { @Sendable result, callback in myAcccountDecodable(result: result, callback: callback) },
@@ -81,15 +86,7 @@ struct Auth0MyAccountConsents: MyAccountConsents {
 
     // `{url}/consents/{id}`, with the id percent-encoded as a single path segment.
     private func consentURL(_ id: String) -> URL {
-        let consents = url.appending("consents")
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove(charactersIn: "/")
-        guard let encoded = id.addingPercentEncoding(withAllowedCharacters: allowed),
-              var components = URLComponents(url: consents, resolvingAgainstBaseURL: false) else {
-            return consents.appending(id)
-        }
-        components.percentEncodedPath += "/" + encoded
-        return components.url ?? consents.appending(id)
+        return url.appending("consents").appending(pathSegment: id)
     }
 
 }
@@ -100,9 +97,13 @@ struct ConsentApprovalValidator: RequestValidator {
     let token: String
     let url: URL
     let kid: String
+    let consentId: String
+    let signatureConsentId: String?
     let environment: ConsentSigningEnvironment
 
     func validate() throws {
+        if let signatureConsentId, signatureConsentId != consentId { throw ConsentSigningError.signatureForAnotherConsent }
+
         let owner = try KeyOwner(token: token, url: url)
 
         guard let label = try environment.metadataStore.label(forKid: kid),
