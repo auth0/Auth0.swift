@@ -47,6 +47,7 @@ public extension Auth0APIError {
     /// - [timedOut](https://developer.apple.com/documentation/foundation/urlerror/timedout)
     /// - [internationalRoamingOff](https://developer.apple.com/documentation/foundation/urlerror/internationalroamingoff)
     /// - [callIsActive](https://developer.apple.com/documentation/foundation/urlerror/callisactive)
+    /// - [secureConnectionFailed](https://developer.apple.com/documentation/foundation/urlerror/secureconnectionfailed)
     ///
     /// The underlying `URLError` is available in the ``cause`` property.
     var isNetworkError: Bool {
@@ -119,7 +120,8 @@ extension Auth0APIError {
             .cannotConnectToHost,
             .timedOut,
             .internationalRoamingOff,
-            .callIsActive
+            .callIsActive,
+            .secureConnectionFailed
         ]
     }
 
