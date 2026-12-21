@@ -77,8 +77,8 @@ public protocol MyAccountConsentSigningKeys: MyAccountClient {
     ///   a ``MyAccountError`` whose `cause` is ``ConsentSigningError/keychainOperationFailed`` and whose
     ///   description includes the `kid`. The registration is not stored on this device, so `registeredKid` is
     ///   `nil` and the key can't sign yet. Delete that key with ``deleteKey(by:)``, then call
-    ///   this method again. If you call it again without deleting the key first, the first key stays on Auth0 and
-    ///   counts toward the key limit. Keys also expire.
+    ///   this method again. If you call it again without deleting the key first, the first key stays on Auth0 until
+    ///   you delete it or it expires.
     ///
     /// - Parameters:
     ///   - key:              The key to register.

@@ -364,6 +364,15 @@ struct Auth0MyAccountConsentSigningKeysTests {
         #expect(key.kid == TestKid)
     }
 
+    @Test func getKeyPercentEncodesTheKid() async throws {
+        stub(status: 200, body: keyJSON())
+
+        _ = try await client().getKey(by: "a/b").start()
+
+        let url = try #require(Mock.captured.first?.request.url)
+        #expect(url.absoluteString == "https://\(TestDomain)/me/v1/consent-signing-keys/a%2Fb")
+    }
+
     @Test func getKey404MapsToMyAccountError() async {
         stub(status: 404, body: errorJSON(status: 404, code: "not_found", title: "Not Found"))
 
@@ -470,6 +479,22 @@ struct Auth0MyAccountConsentSigningKeysTests {
         storage.failsRemove = false
         try ConsentSigningKey.delete(label: "key", environment: environment)
         #expect(!env.keyStore.contains(label: "key"))
+    }
+
+}
+
+@Suite struct URLAppendingPathSegmentTests {
+
+    @Test func encodesSlashAsPercent2F() {
+        let url = URL(string: "https://example.com/me/v1/consent-signing-keys")! // swiftlint:disable:this force_unwrapping
+
+        #expect(url.appending(pathSegment: "a/b").absoluteString == "https://example.com/me/v1/consent-signing-keys/a%2Fb")
+    }
+
+    @Test func leavesPlainSegmentUnchanged() {
+        let url = URL(string: "https://example.com/me/v1/consent-signing-keys")! // swiftlint:disable:this force_unwrapping
+
+        #expect(url.appending(pathSegment: "csk_123").absoluteString == "https://example.com/me/v1/consent-signing-keys/csk_123")
     }
 
 }

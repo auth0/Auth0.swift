@@ -83,7 +83,7 @@ struct Auth0MyAccountConsentSigningKeys: MyAccountConsentSigningKeys {
 
     func getKey(by kid: String) -> any Requestable<RegisteredConsentSigningKey, MyAccountError> {
         return Request(session: session,
-                       url: url.appending("consent-signing-keys").appending(kid),
+                       url: url.appending("consent-signing-keys").appending(pathSegment: kid),
                        method: "GET",
                        handle: { @Sendable result, callback in myAcccountDecodable(result: result, callback: callback) },
                        headers: defaultHeaders,
@@ -128,7 +128,7 @@ struct Auth0MyAccountConsentSigningKeys: MyAccountConsentSigningKeys {
         let environment = self.environment
 
         return Request(session: session,
-                       url: self.url.appending("consent-signing-keys").appending(kid),
+                       url: self.url.appending("consent-signing-keys").appending(pathSegment: kid),
                        method: "DELETE",
                        handle: { @Sendable result, callback in
                            myAccountDecodableNoBody(from: result) { deleted in

@@ -102,7 +102,6 @@ func getConsentSigningKeysDecodable(from result: Result<ResponseValue, MyAccount
 }
 #endif
 
-
 extension CodingUserInfoKey {
 
     static var locationHeaderKey: CodingUserInfoKey {
