@@ -53,6 +53,7 @@
 		57617B0B85E04777C6302AE1 /* Auth0MyAccountConsentSigningKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 772BA5975A480063F3C5B91B /* Auth0MyAccountConsentSigningKeysTests.swift */; };
 		59E46508EF47B89EAB9A737C /* ConsentSigningKeyJWK.swift in Sources */ = {isa = PBXBuildFile; fileRef = D875020C6604553F3BC1A603 /* ConsentSigningKeyJWK.swift */; };
 		5ACC72E268C648EEB59705A3 /* Auth0MyAccountConsentSigningKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FEFDE8B5433E63F0EFD871 /* Auth0MyAccountConsentSigningKeys.swift */; };
+		585ED85690FEF8D49DF7DFB7 /* SensitiveDataRedactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A26F301BAA612EF820EBEB /* SensitiveDataRedactorTests.swift */; };
 		5B0893E620F8A52100FBF962 /* CredentialsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BEDE1891EC21B040007300D /* CredentialsManager.swift */; };
 		5B0893E720F8A52400FBF962 /* CredentialsManagerError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5E93F81EC45C22002A37F9 /* CredentialsManagerError.swift */; };
 		5B16D88E1F7141A0009476A5 /* ASProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B16D88C1F7141A0009476A5 /* ASProvider.swift */; };
@@ -533,6 +534,7 @@
 		8D1D6205C538412A9B9A21C7 /* JWK+RSA.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C49EB3423EB5A80008D562F /* JWK+RSA.swift */; };
 		8D5C94299C15057CD13E57D7 /* GetUserProfileOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF969CC1E399664370292851 /* GetUserProfileOptions.swift */; };
 		92BC3B08CC7B4F3639960AD5 /* MyAccountConsentSigningKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F6377803CC1C5109BF28142 /* MyAccountConsentSigningKeys.swift */; };
+		8EBB043EA56112FD61255D71 /* SensitiveDataRedactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A26F301BAA612EF820EBEB /* SensitiveDataRedactorTests.swift */; };
 		970BC36B25C27095007A7745 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
 		970BC36C25C27095007A7745 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
 		970BC36D25C27095007A7745 /* MultifactorChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BC36A25C27095007A7745 /* MultifactorChallenge.swift */; };
@@ -858,6 +860,7 @@
 		D5E9E318273ACCA5000CDB0A /* ChallengeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E9E316273ACCA5000CDB0A /* ChallengeGenerator.swift */; };
 		D64D01C34222085374BDEBF9 /* ConsentSigningKeysMockURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B5B0B3C7744A9A72A836072 /* ConsentSigningKeysMockURLProtocol.swift */; };
 		D83F08D56B87A12C8972E878 /* ConsentSigningKeyBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82D62900ACA38E84E2FA661 /* ConsentSigningKeyBinding.swift */; };
+		D8024B7F0A8E7A4EC95C1842 /* SensitiveDataRedactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A26F301BAA612EF820EBEB /* SensitiveDataRedactorTests.swift */; };
 		D910B8972D7C4F63D4676047 /* PARUtilsSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1B213D06A9C36CD799CAF /* PARUtilsSpec.swift */; };
 		DEE5110FF766F3FDF875C54C /* MyAccountProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D4D07765D770DAA291AE97 /* MyAccountProfile.swift */; };
 		E7CE49014A6C3988CB568B42 /* PARTransactionSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8DF7D030F62B7A0E523811F /* PARTransactionSpec.swift */; };
@@ -978,6 +981,7 @@
 		E318E0091E03BABEB73651BA /* ConsentSigningKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A2CA69F7C61A9BD03D6146 /* ConsentSigningKey.swift */; };
 		E339FF9F8551260AE720E314 /* ConsentSigningErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */; };
 		E6C65EFDDC001C270AC4194E /* ConsentSigningKeyBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82D62900ACA38E84E2FA661 /* ConsentSigningKeyBinding.swift */; };
+		E4E2A29AF7320209B88A577A /* SensitiveDataRedactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A26F301BAA612EF820EBEB /* SensitiveDataRedactorTests.swift */; };
 		F4E7895C2F256F67C0A4ED8C /* ConsentKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B2DA17A8E6B7EBA759BABB /* ConsentKeyStore.swift */; };
 		F5A8A9D03E63AE3EF09CA490 /* Auth0MyAccountConsentSigningKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 772BA5975A480063F3C5B91B /* Auth0MyAccountConsentSigningKeysTests.swift */; };
 		F70D387CE20BCB728B51C78A /* ConsentSigningErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB82334288B7F0A519E681 /* ConsentSigningErrorTests.swift */; };
@@ -1146,6 +1150,7 @@
 		13A283A43CFE1C15B95B6164 /* MyAccountConsentSigningKeysDefaultTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MyAccountConsentSigningKeysDefaultTests.swift; sourceTree = "<group>"; };
 		1F6377803CC1C5109BF28142 /* MyAccountConsentSigningKeys.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MyAccountConsentSigningKeys.swift; sourceTree = "<group>"; };
 		22E8FEDE0DF1C1FFEE83CEA8 /* PARUtils.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARUtils.swift; path = Auth0/PARUtils.swift; sourceTree = SOURCE_ROOT; };
+		33A26F301BAA612EF820EBEB /* SensitiveDataRedactorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SensitiveDataRedactorTests.swift; sourceTree = "<group>"; };
 		41A6BB95FF12397D7A0BB3EE /* MyAccountProfileSpec.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MyAccountProfileSpec.swift; sourceTree = "<group>"; };
 		42370625A7B309DDD4F5A840 /* PARWebAuthSpec.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PARWebAuthSpec.swift; path = Auth0Tests/PARWebAuthSpec.swift; sourceTree = SOURCE_ROOT; };
 		5B16D88C1F7141A0009476A5 /* ASProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASProvider.swift; sourceTree = "<group>"; };
@@ -1868,6 +1873,7 @@
 				FFEB316DC574B3C80AAB0975 /* CredentialsBackgroundTaskSpec.swift */,
 				5F06DD951CC451430011842B /* Info.plist */,
 				5FE686A01D1877C10075874C /* Auth0.plist */,
+				33A26F301BAA612EF820EBEB /* SensitiveDataRedactorTests.swift */,
 			);
 			path = Auth0Tests;
 			sourceTree = "<group>";
@@ -3360,6 +3366,7 @@
 				0D21E3CE0AF5D392C06FEE57 /* ConsentSigningKeysMockURLProtocol.swift in Sources */,
 				1CA8F9023254DD53A94D656C /* ConsentSigningKeyBindingTests.swift in Sources */,
 				FC99BAEDBC0F8A7C37007A15 /* MyAccountConsentSigningKeysDefaultTests.swift in Sources */,
+				585ED85690FEF8D49DF7DFB7 /* SensitiveDataRedactorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3443,6 +3450,7 @@
 				B6A310C9012B5F8E66FCD489 /* ConsentSigningKeysMockURLProtocol.swift in Sources */,
 				BAE4EE0C09FE817351B98E2B /* ConsentSigningKeyBindingTests.swift in Sources */,
 				0C764D29188425E81C10A438 /* MyAccountConsentSigningKeysDefaultTests.swift in Sources */,
+				D8024B7F0A8E7A4EC95C1842 /* SensitiveDataRedactorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3736,6 +3744,7 @@
 				46776D461B45A508D9E94477 /* ConsentSigningKeysMockURLProtocol.swift in Sources */,
 				870AF5045C270A0FA00F5E32 /* ConsentSigningKeyBindingTests.swift in Sources */,
 				B159D1AF29478F2F67B9ABFE /* MyAccountConsentSigningKeysDefaultTests.swift in Sources */,
+				E4E2A29AF7320209B88A577A /* SensitiveDataRedactorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3980,6 +3989,7 @@
 				D64D01C34222085374BDEBF9 /* ConsentSigningKeysMockURLProtocol.swift in Sources */,
 				03BA57674EC08933C2B6BCFE /* ConsentSigningKeyBindingTests.swift in Sources */,
 				40D9F5C514148045859FF477 /* MyAccountConsentSigningKeysDefaultTests.swift in Sources */,
+				8EBB043EA56112FD61255D71 /* SensitiveDataRedactorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

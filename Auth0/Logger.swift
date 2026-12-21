@@ -4,6 +4,10 @@ import Foundation
 public protocol Logger: Sendable {
 
     /// Log an HTTP request.
+    ///
+    /// - Important: A custom logger receives the request as it is, including its body and headers. The default
+    ///   logger redacts known sensitive fields from JSON bodies before printing them: tokens, secrets, passwords,
+    ///   one-time codes, public keys (`jwk`) and device identifiers. Other values are printed as they are.
     func trace(request: URLRequest, session: URLSession)
 
     /// Log an HTTP response.
@@ -49,9 +53,13 @@ struct DefaultLogger: Logger {
         networkTraceQueue.async { [output] in
             guard let method = request.httpMethod, let url = request.url?.absoluteString else { return }
             output.log(message: "\(method) \(url) HTTP/1.1")
-            session.configuration.httpAdditionalHeaders?.forEach { key, value in output.log(message: "\(key): \(value)") }
-            request.allHTTPHeaderFields?.forEach { key, value in output.log(message: "\(key): \(value)") }
-            if let data = request.httpBody, let string = String(data: data, encoding: .utf8) {
+            session.configuration.httpAdditionalHeaders?.forEach { key, value in
+                output.log(message: "\(key): \(SensitiveDataRedactor.redact(headerName: "\(key)", value: "\(value)"))")
+            }
+            request.allHTTPHeaderFields?.forEach { key, value in
+                output.log(message: "\(key): \(SensitiveDataRedactor.redact(headerName: key, value: value))")
+            }
+            if let data = request.httpBody, let string = SensitiveDataRedactor.redact(data) {
                 output.newLine()
                 output.log(message: string)
             }
