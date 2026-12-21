@@ -7,36 +7,42 @@ private final class RedactorSpyOutput: LoggerOutput, @unchecked Sendable {
     private var _messages: [String] = []
     var messages: [String] { lock.withLock { _messages } }
     private var continuation: CheckedContinuation<Void, Never>?
-    private var finished = false
+    private var newLines = 0
+    private var expectedNewLines = 1
 
     func log(message: String) { lock.withLock { _messages.append(message) } }
 
     func newLine() {
-        // The request trace always ends with a newLine(); signal after the last one.
         lock.withLock {
-            finished = true
-            continuation?.resume()
-            continuation = nil
+            newLines += 1
+            if newLines >= expectedNewLines { resume() }
         }
     }
 
-    /// Suspends until the trace has emitted a newLine(), or the timeout elapses.
-    func waitForTrace(timeout: TimeInterval = 5) async {
+    /// Suspends until the trace has emitted `newLines` calls to newLine(), or the timeout elapses.
+    /// A request trace ends with one newLine(), plus one before the body when the request has a body.
+    func waitForTrace(newLines count: Int, timeout: TimeInterval = 5) async {
         let timeoutTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-            self?.newLine()
+            self?.lock.withLock { self?.resume() }
         }
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            lock.lock()
-            if finished {
-                lock.unlock()
-                cont.resume()
-            } else {
-                continuation = cont
-                lock.unlock()
+            lock.withLock {
+                expectedNewLines = count
+                if newLines >= count {
+                    cont.resume()
+                } else {
+                    continuation = cont
+                }
             }
         }
         timeoutTask.cancel()
+    }
+
+    // Call with the lock held.
+    private func resume() {
+        continuation?.resume()
+        continuation = nil
     }
 }
 
@@ -135,7 +141,7 @@ struct SensitiveDataRedactorTests {
         """.utf8)
 
         logger.trace(request: request, session: .shared)
-        await output.waitForTrace()
+        await output.waitForTrace(newLines: 2)
 
         let logged = output.messages.joined(separator: "\n")
         #expect(logged.contains("POST https://tenant.auth0.com/me/v1/consent-signing-keys"))
@@ -155,7 +161,7 @@ struct SensitiveDataRedactorTests {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         logger.trace(request: request, session: .shared)
-        await output.waitForTrace()
+        await output.waitForTrace(newLines: 1)
 
         let logged = output.messages.joined(separator: "\n")
         #expect(!logged.contains("secret-at"))
@@ -175,7 +181,7 @@ struct SensitiveDataRedactorTests {
         request.httpMethod = "GET"
 
         logger.trace(request: request, session: session)
-        await output.waitForTrace()
+        await output.waitForTrace(newLines: 1)
 
         let logged = output.messages.joined(separator: "\n")
         #expect(!logged.contains("secret-session-at"))
