@@ -6,8 +6,22 @@ struct SensitiveDataRedactor {
     /// List of sensitive keys that should be redacted.
     private static let sensitiveKeys: Set<String> = [
         "access_token", "id_token", "refresh_token", "jwk", "device_identifier",
-        "password", "client_secret", "otp", "mfa_token", "code_verifier", "recovery_code", "subject_token"
+        "password", "client_secret", "otp", "mfa_token", "code_verifier", "recovery_code", "subject_token",
+        "token", "oob_code", "binding_code", "auth_session", "signature"
     ]
+
+    /// Header names (lowercased) whose values must never be logged.
+    private static let sensitiveHeaders: Set<String> = ["authorization", "dpop"]
+
+    /// Returns the header value to log, masking it when the header carries credentials.
+    ///
+    /// - Parameters:
+    ///   - headerName: The HTTP header name (case-insensitive).
+    ///   - value: The HTTP header value.
+    /// - Returns: `<REDACTED>` for sensitive headers, otherwise the original value.
+    static func redact(headerName: String, value: String) -> String {
+        return sensitiveHeaders.contains(headerName.lowercased()) ? "<REDACTED>" : value
+    }
     
     /// Redacts sensitive fields from a JSON string in the response body.
     ///

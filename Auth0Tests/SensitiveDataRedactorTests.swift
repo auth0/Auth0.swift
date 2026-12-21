@@ -6,8 +6,38 @@ private final class RedactorSpyOutput: LoggerOutput, @unchecked Sendable {
     private let lock = NSLock()
     private var _messages: [String] = []
     var messages: [String] { lock.withLock { _messages } }
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var finished = false
+
     func log(message: String) { lock.withLock { _messages.append(message) } }
-    func newLine() {}
+
+    func newLine() {
+        // The request trace always ends with a newLine(); signal after the last one.
+        lock.withLock {
+            finished = true
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+
+    /// Suspends until the trace has emitted a newLine(), or the timeout elapses.
+    func waitForTrace(timeout: TimeInterval = 5) async {
+        let timeoutTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            self?.newLine()
+        }
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if finished {
+                lock.unlock()
+                cont.resume()
+            } else {
+                continuation = cont
+                lock.unlock()
+            }
+        }
+        timeoutTask.cancel()
+    }
 }
 
 struct SensitiveDataRedactorTests {
@@ -67,7 +97,7 @@ struct SensitiveDataRedactorTests {
     }
 
     @Test(arguments: ["password", "client_secret", "otp", "mfa_token", "code_verifier", "recovery_code",
-                      "subject_token"])
+                      "subject_token", "token", "oob_code", "binding_code", "auth_session", "signature"])
     func redactsAuthenticationSecrets(key: String) throws {
         let result = try redact("{\"\(key)\":\"secret-value\",\"audience\":\"visible\"}")
 
@@ -85,6 +115,12 @@ struct SensitiveDataRedactorTests {
         #expect(result.contains("visible"))
     }
 
+    @Test func keepsErrorCodeVisible() throws {
+        let result = try redact("{\"code\":\"invalid_password\",\"description\":\"x\"}")
+
+        #expect(result.contains("invalid_password"))
+    }
+
     @Test func nonJSONIsReturnedAsIs() throws {
         #expect(try redact("not json") == "not json")
     }
@@ -99,10 +135,7 @@ struct SensitiveDataRedactorTests {
         """.utf8)
 
         logger.trace(request: request, session: .shared)
-        // The logger writes on a background queue: wait for the body, up to 5 seconds.
-        for _ in 0..<500 where !output.messages.contains(where: { $0.contains("device_identifier") }) {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await output.waitForTrace()
 
         let logged = output.messages.joined(separator: "\n")
         #expect(logged.contains("POST https://tenant.auth0.com/me/v1/consent-signing-keys"))
@@ -110,6 +143,44 @@ struct SensitiveDataRedactorTests {
         #expect(!logged.contains("secret-x"))
         #expect(!logged.contains("secret-device"))
         #expect(!logged.contains("secret-refresh"))
+    }
+
+    @Test func defaultLoggerMasksSensitiveHeaders() async throws {
+        let output = RedactorSpyOutput()
+        let logger = DefaultLogger(output: output)
+        var request = URLRequest(url: try #require(URL(string: "https://tenant.auth0.com/me/v1/x")))
+        request.httpMethod = "GET"
+        request.setValue("Bearer secret-at", forHTTPHeaderField: "Authorization")
+        request.setValue("secret-proof", forHTTPHeaderField: "DPoP")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        logger.trace(request: request, session: .shared)
+        await output.waitForTrace()
+
+        let logged = output.messages.joined(separator: "\n")
+        #expect(!logged.contains("secret-at"))
+        #expect(!logged.contains("secret-proof"))
+        #expect(logged.contains("Authorization: <REDACTED>"))
+        #expect(logged.contains("DPoP: <REDACTED>"))
+        #expect(logged.contains("Content-Type: application/json"))
+    }
+
+    @Test func defaultLoggerMasksSensitiveSessionHeaders() async throws {
+        let output = RedactorSpyOutput()
+        let logger = DefaultLogger(output: output)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpAdditionalHeaders = ["authorization": "Bearer secret-session-at", "X-Visible": "visible"]
+        let session = URLSession(configuration: configuration)
+        var request = URLRequest(url: try #require(URL(string: "https://tenant.auth0.com/me/v1/x")))
+        request.httpMethod = "GET"
+
+        logger.trace(request: request, session: session)
+        await output.waitForTrace()
+
+        let logged = output.messages.joined(separator: "\n")
+        #expect(!logged.contains("secret-session-at"))
+        #expect(logged.contains("authorization: <REDACTED>"))
+        #expect(logged.contains("X-Visible: visible"))
     }
 
 }
