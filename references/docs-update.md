@@ -6,6 +6,7 @@
 |------|--------|--------|
 | `README.md` | Installation (SPM/Carthage), quick-start, configuration (`Auth0.plist`), callback URL setup, Web Auth setup | ✅ present |
 | `EXAMPLES.md` + `examples/` | `EXAMPLES.md` is an index; `examples/` holds runnable code samples split per feature — Web Auth, Credentials Manager, Authentication API, MFA, My Account API, Logging, Advanced Features | ✅ present |
+| `skills/<feature>/SKILL.md` | Agent guidance per feature (`mfa`, `organizations`, `passkeys`, `custom-token-exchange`): minimum version, the working call sequence, gotchas | ✅ present |
 
 ## When You Change Code, Update These Docs
 
@@ -20,5 +21,9 @@
 | DPoP behaviour changes (key generation, nonce handling, logout) | `examples/web-auth.md` (DPoP) and `examples/authentication-api/dpop.md` |
 | My Account API methods added, removed, or promoted from EA to GA | `examples/my-account-api.md` |
 | Biometric auth options or `CredentialsManager` init signature changes | `examples/credentials-manager.md` (Biometric authentication) |
+| Behaviour, API, option, default, or error of a feature that has a skill | `skills/<feature>/SKILL.md` — code sample, Gotchas, and the **Minimum version** line (the release the change ships in) |
+| API of a feature that has a skill removed, renamed, or deprecated | `skills/<feature>/SKILL.md` — remove or replace every mention; a skill must never describe an API that no longer exists |
+
+Skills: edit only the affected `skills/<feature>/SKILL.md`. Skip it when the change doesn't alter how the feature is used (refactors, internal fixes, tests). Set `metadata.library_version` to the new release in the release PR (not automated: `.shiprc` doesn't bump skills).
 
 > When you touch code that maps to a doc above, update that doc **in the same PR** — do not defer.
