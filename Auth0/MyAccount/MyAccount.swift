@@ -105,6 +105,27 @@ extension MyAccountClient {
                        auth0ClientInfo: auth0ClientInfo)
     }
 
+    /// Same as ``notImplementedRequest(method:requirement:conformance:)``, for response types that are not `Decodable`,
+    /// like ``Consent``, which the SDK builds from JSON.
+    func notImplementedObjectRequest<T: Sendable>(method: String,
+                                                  requirement: String,
+                                                  conformance: String) -> any Requestable<T, MyAccountError> {
+        let validator = NotImplementedValidator(requirement: requirement, conformance: conformance)
+        return Request(session: .shared,
+                       url: url,
+                       method: method,
+                       requestValidator: [validator],
+                       handle: { @Sendable result, callback in
+                           // The validator always throws before a request is sent, so there is never a response.
+                           if case .failure(let error) = result, let validationError = error.cause as? MyAccountError {
+                               return callback(.failure(validationError))
+                           }
+                           callback(.failure(validator.error))
+                       },
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo)
+    }
+
     /// Same as ``notImplementedRequest(method:requirement:conformance:)``, for requests without a response body.
     func notImplementedVoidRequest(method: String,
                                    requirement: String,
@@ -130,11 +151,15 @@ struct NotImplementedValidator: RequestValidator {
     let requirement: String
     let conformance: String
 
+    var error: MyAccountError {
+        return MyAccountError(info: ["type": notImplementedError,
+                                     "title": "Not implemented",
+                                     "detail": "\(requirement) is not implemented by this \(conformance) conformance."],
+                              statusCode: 0)
+    }
+
     func validate() throws {
-        throw MyAccountError(info: ["type": notImplementedError,
-                                    "title": "Not implemented",
-                                    "detail": "\(requirement) is not implemented by this \(conformance) conformance."],
-                             statusCode: 0)
+        throw error
     }
 
 }
@@ -159,6 +184,15 @@ public protocol MyAccount: MyAccountClient {
     ///
     /// This API is currently in Early Access and might change before General Availability.
     var consentSigningKeys: MyAccountConsentSigningKeys { get }
+
+    /// My Account API sub-client for retrieving the current user's consents and approving or denying them.
+    ///
+    /// The client returned by ``myAccount(token:domain:session:)`` implements this property. Types outside the
+    /// SDK that conform to ``MyAccount`` get a default implementation whose requests fail with a ``MyAccountError``,
+    /// without sending anything. They must implement this property to use it.
+    ///
+    /// This API is currently in Early Access and might change before General Availability.
+    var consents: MyAccountConsents { get }
     #endif
 
     /// Currently supported version of the My Account API.
@@ -186,6 +220,24 @@ public extension MyAccount {
                                                 auth0ClientInfo: auth0ClientInfo,
                                                 logger: logger,
                                                 dpop: dpop)
+    }
+
+    /// Default implementation of ``MyAccount/consents`` for types outside the SDK that conform to ``MyAccount``.
+    ///
+    /// This API is currently in Early Access and might change before General Availability.
+    ///
+    /// The client returned by ``myAccount(token:domain:session:)`` implements this property and calls the
+    /// My Account API. This default implementation sends no request: the requests of the returned client fail with a
+    /// ``MyAccountError`` whose ``MyAccountError/code`` is `a0.sdk.internal_error.not_implemented`. Implement the
+    /// property in your conforming type to support it.
+    ///
+    /// - Returns: A client whose requests fail with a ``MyAccountError``.
+    var consents: MyAccountConsents {
+        return NotImplementedConsents(url: url,
+                                      token: token,
+                                      auth0ClientInfo: auth0ClientInfo,
+                                      logger: logger,
+                                      dpop: dpop)
     }
 
 }
