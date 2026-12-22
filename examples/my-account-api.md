@@ -1584,7 +1584,7 @@ Auth0
 
 Requests fail with a `MyAccountError`. Server errors, for example `404` for an unknown key or `403` when the feature is not enabled for your tenant, arrive as returned by Auth0. Errors detected on the device arrive in the `cause` property as a `ConsentSigningError`.
 
-> **Note:** When logging is enabled, the registration request body is logged as it is, including the public key and the device identifier.
+> **Note:** When logging is enabled, the default logger redacts the public key (`jwk`) and the device identifier from the registration request body. See [Logging](logging.md#automatic-token-redaction).
 
 ---
 
