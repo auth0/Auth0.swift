@@ -817,7 +817,8 @@ public extension MyAccountAuthenticationMethods {
     /// - Parameter options: Ignored.
     /// - Returns: A request that fails with a ``MyAccountError``.
     func getUserProfile(options: GetUserProfileOptions?) -> any Requestable<MyAccountProfile, MyAccountError> {
-        return notImplementedRequest(method: "GET", requirement: "getUserProfile(options:)")
+        return notImplementedRequest(method: "GET", requirement: "getUserProfile(options:)",
+                                    conformance: "MyAccountAuthenticationMethods")
     }
 
     /// Default implementation of ``updateUserProfile(_:)`` for types outside the SDK that conform to
@@ -833,37 +834,8 @@ public extension MyAccountAuthenticationMethods {
     /// - Parameter request: Ignored.
     /// - Returns: A request that fails with a ``MyAccountError``.
     func updateUserProfile(_ request: UpdateUserProfileRequest) -> any Requestable<MyAccountProfile, MyAccountError> {
-        return notImplementedRequest(method: "PATCH", requirement: "updateUserProfile(_:)")
-    }
-
-}
-
-extension MyAccountAuthenticationMethods {
-
-    /// A request that fails before it is sent, because the conforming type does not implement `requirement`.
-    func notImplementedRequest<T: Decodable & Sendable>(method: String,
-                                                        requirement: String) -> any Requestable<T, MyAccountError> {
-        // The validator throws before the data task is created, so the session is never used.
-        return Request(session: .shared,
-                       url: url,
-                       method: method,
-                       requestValidator: [NotImplementedValidator(requirement: requirement)],
-                       handle: { @Sendable result, callback in myAccountValidatedDecodable(result: result, callback: callback) },
-                       logger: logger,
-                       auth0ClientInfo: auth0ClientInfo)
-    }
-
-}
-
-struct NotImplementedValidator: RequestValidator {
-
-    let requirement: String
-
-    func validate() throws {
-        throw MyAccountError(info: ["type": notImplementedError,
-                                    "title": "Not implemented",
-                                    "detail": "\(requirement) is not implemented by this MyAccountAuthenticationMethods conformance."],
-                             statusCode: 0)
+        return notImplementedRequest(method: "PATCH", requirement: "updateUserProfile(_:)",
+                                    conformance: "MyAccountAuthenticationMethods")
     }
 
 }
