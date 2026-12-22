@@ -24,6 +24,6 @@
 | Behaviour, API, option, default, or error of a feature that has a skill | `skills/<feature>/SKILL.md` — code sample, Gotchas, and the **Minimum version** line (the release the change ships in) |
 | API of a feature that has a skill removed, renamed, or deprecated | `skills/<feature>/SKILL.md` — remove or replace every mention; a skill must never describe an API that no longer exists |
 
-Skills: edit only the affected `skills/<feature>/SKILL.md`. Skip it when the change doesn't alter how the feature is used (refactors, internal fixes, tests). Set `metadata.library_version` to the new release in the release PR (not automated: `.shiprc` doesn't bump skills).
+Skills: edit only the affected `skills/<feature>/SKILL.md`. Skip it when the change doesn't alter how the feature is used (refactors, internal fixes, tests). Don't edit `metadata.library_version` by hand; the release sets it through `.shiprc`. A new skill must be listed in `.shiprc` `files` with the `library_version: {MAJOR}.{MINOR}.{PATCH}` pattern, or the release won't bump it; `Auth0Tests/SkillsTests.swift` fails when it is missing.
 
 > When you touch code that maps to a doc above, update that doc **in the same PR** — do not defer.
