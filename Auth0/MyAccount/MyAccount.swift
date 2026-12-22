@@ -91,6 +91,52 @@ extension MyAccountClient {
         return baseHeaders(accessToken: token, tokenType: dpop != nil ? "DPoP" : "Bearer")
     }
 
+    /// A request that fails before it is sent, because the conforming type does not implement `requirement`.
+    func notImplementedRequest<T: Decodable & Sendable>(method: String,
+                                                        requirement: String,
+                                                        conformance: String) -> any Requestable<T, MyAccountError> {
+        // The validator throws before the data task is created, so the session is never used.
+        return Request(session: .shared,
+                       url: url,
+                       method: method,
+                       requestValidator: [NotImplementedValidator(requirement: requirement, conformance: conformance)],
+                       handle: { @Sendable result, callback in myAccountValidatedDecodable(result: result, callback: callback) },
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo)
+    }
+
+    /// Same as ``notImplementedRequest(method:requirement:conformance:)``, for requests without a response body.
+    func notImplementedVoidRequest(method: String,
+                                   requirement: String,
+                                   conformance: String) -> any Requestable<Void, MyAccountError> {
+        return Request(session: .shared,
+                       url: url,
+                       method: method,
+                       requestValidator: [NotImplementedValidator(requirement: requirement, conformance: conformance)],
+                       handle: { @Sendable result, callback in
+                           if case .failure(let error) = result, let validationError = error.cause as? MyAccountError {
+                               return callback(.failure(validationError))
+                           }
+                           myAccountDecodableNoBody(from: result, callback: callback)
+                       },
+                       logger: logger,
+                       auth0ClientInfo: auth0ClientInfo)
+    }
+
+}
+
+struct NotImplementedValidator: RequestValidator {
+
+    let requirement: String
+    let conformance: String
+
+    func validate() throws {
+        throw MyAccountError(info: ["type": notImplementedError,
+                                    "title": "Not implemented",
+                                    "detail": "\(requirement) is not implemented by this \(conformance) conformance."],
+                             statusCode: 0)
+    }
+
 }
 
 // MARK: - MyAccount
@@ -107,11 +153,9 @@ public protocol MyAccount: MyAccountClient {
     #if WEB_AUTH_PLATFORM
     /// My Account API sub-client for managing the current user's consent signing keys.
     ///
-    /// Conforming types get a default implementation that uses `URLSession.shared`.
-    ///
-    /// - Important: The default implementation sends its requests with `URLSession.shared`. It ignores any custom
-    ///   session of a custom conformer, for example one that does certificate pinning. A custom conformer that uses
-    ///   its own session should implement this property.
+    /// The client returned by ``myAccount(token:domain:session:)`` implements this property. Types outside the
+    /// SDK that conform to ``MyAccount`` get a default implementation whose requests fail with a ``MyAccountError``,
+    /// without sending anything. They must implement this property to use it.
     ///
     /// This API is currently in Early Access and might change before General Availability.
     var consentSigningKeys: MyAccountConsentSigningKeys { get }
@@ -125,11 +169,20 @@ public protocol MyAccount: MyAccountClient {
 #if WEB_AUTH_PLATFORM
 public extension MyAccount {
 
-    /// The default consent signing keys sub-client. It sends its requests with `URLSession.shared`.
+    /// Default implementation of ``MyAccount/consentSigningKeys`` for types outside the SDK that conform to
+    /// ``MyAccount``.
+    ///
+    /// This API is currently in Early Access and might change before General Availability.
+    ///
+    /// The client returned by ``myAccount(token:domain:session:)`` implements this property and calls the
+    /// My Account API. This default implementation sends no request: the requests of the returned client fail with a
+    /// ``MyAccountError`` whose ``MyAccountError/code`` is `a0.sdk.internal_error.not_implemented`. Implement the
+    /// property in your conforming type to support it.
+    ///
+    /// - Returns: A client whose requests fail with a ``MyAccountError``.
     var consentSigningKeys: MyAccountConsentSigningKeys {
-        return Auth0MyAccountConsentSigningKeys(token: token,
-                                                url: url,
-                                                session: .shared,
+        return NotImplementedConsentSigningKeys(url: url,
+                                                token: token,
                                                 auth0ClientInfo: auth0ClientInfo,
                                                 logger: logger,
                                                 dpop: dpop)
