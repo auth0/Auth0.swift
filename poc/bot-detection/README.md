@@ -113,7 +113,7 @@ Other things to try on the same screen:
 | Do this | You get |
 |---|---|
 | Tap **Simulate a failed challenge** on the page | the page redirects with `result=failed`; the app stays on the password screen with "The CAPTCHA was not solved" (`captchaFailed`) |
-| Close the sheet with the **X** | "The CAPTCHA was cancelled" (`captchaCancelled`); tap **Verify** again to get the page again |
+| Close the sheet with the **X** | "The CAPTCHA was cancelled" (`captchaCancelled`); tap **Verify** again to get the page again (the mock shows it again; what the real server does is not specified). Covered by the unit tests, not run in a real browser here: there is no tap automation |
 | Turn off **Advertise the CAPTCHA capability** and log in again | the mock refuses the flow at the start, like a tenant with Bot Detection on: `403 access_denied / no_next_steps` |
 | Type the password `wrong` | the password is refused, and the solved challenge is used up: the next attempt shows the page again |
 
