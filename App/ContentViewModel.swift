@@ -24,6 +24,34 @@ final class ContentViewModel: ObservableObject {
     /// The connection the flow runs against. Change it to try connections that collect a password at sign-up
     /// (required or optional) and ones that do not.
     @Published var connection: String = "Username-Password-Authentication"
+    /// Bot detection proof of concept: the address of the mock server of `poc/bot-detection`. On a physical device use
+    /// the address of the Mac on the local network, for example `http://192.168.1.20:8787`.
+    @Published var botDetectionServerURL: String = UserDefaults.standard.string(forKey: "botDetectionServerURL") ?? "http://localhost:8787" {
+        didSet { UserDefaults.standard.set(botDetectionServerURL, forKey: "botDetectionServerURL") }
+    }
+    /// Bot detection proof of concept: the URL the CAPTCHA page redirects to. Empty uses the default of the SDK,
+    /// `<bundle id>://<host>/ios/<bundle id>/callback`. Try another custom scheme, or on the web authentication session
+    /// an `https` Universal Link on an associated domain. The mock server has to allow it (`--allowed-callback`).
+    @Published var captchaCallbackURL: String = UserDefaults.standard.string(forKey: "captchaCallbackURL") ?? "" {
+        didSet { UserDefaults.standard.set(captchaCallbackURL, forKey: "captchaCallbackURL") }
+    }
+    #if os(iOS)
+    /// Bot detection proof of concept: the browser that shows the CAPTCHA page.
+    enum CaptchaBrowserChoice: String, CaseIterable, Identifiable {
+        case webAuthenticationSession = "ASWebAuthenticationSession"
+        case safariViewController = "SFSafariViewController"
+
+        var id: String { rawValue }
+    }
+
+    @Published var captchaBrowserChoice: CaptchaBrowserChoice =
+        CaptchaBrowserChoice(rawValue: UserDefaults.standard.string(forKey: "captchaBrowserChoice") ?? "") ?? .webAuthenticationSession {
+        didSet { UserDefaults.standard.set(captchaBrowserChoice.rawValue, forKey: "captchaBrowserChoice") }
+    }
+    #endif
+    /// Bot detection proof of concept: whether the flow advertises that it can show the CAPTCHA. Turned off, the mock
+    /// server refuses the flow like a tenant with Bot Detection turned on does.
+    @Published var advertiseCaptchaCapability: Bool = true
     @Published var isLoading: Bool = false
     @Published var embeddedAuthUIState: EmbeddedAuthUIState = .initial
     @Published var attemptError: String?
@@ -49,7 +77,9 @@ final class ContentViewModel: ObservableObject {
     private var authenticatedCredentials: Credentials?
 
     private let authenticationClient: Authentication
-    private let embeddedAuthClient: EmbeddedAuth
+    /// The client of the flow in progress: the default one, or the one for the bot detection mock server.
+    private var embeddedAuthClient: EmbeddedAuth
+    private let defaultEmbeddedAuthClient: EmbeddedAuth
     #if PASSKEYS_PLATFORM
     /// A `PasskeySheet`, created on first use because the type needs iOS 16.6+.
     private var passkeySheet: Any?
@@ -84,7 +114,9 @@ final class ContentViewModel: ObservableObject {
          embeddedAuthClient: EmbeddedAuth? = nil) {
         self.email = email
         self.authenticationClient = authenticationClient
-        self.embeddedAuthClient = embeddedAuthClient ?? Auth0.embeddedAuth().logging(enabled: true)
+        let defaultClient = embeddedAuthClient ?? Auth0.embeddedAuth().logging(enabled: true)
+        self.defaultEmbeddedAuthClient = defaultClient
+        self.embeddedAuthClient = defaultClient
     }
 
     // MARK: - Embedded auth
@@ -94,7 +126,12 @@ final class ContentViewModel: ObservableObject {
     /// Login advertises every capability except sign-up, so the server never offers it. Sign-up advertises just the
     /// capabilities it uses, calls `signup()` as soon as the server offers it, and then submits the email and the
     /// phone number that were entered as the server asks for them.
-    func startEmbeddedFlow(signingUp: Bool = false, usingPasskey: Bool = false) async {
+    ///
+    /// With `botDetectionMock` the flow runs against the mock server of `poc/bot-detection`, which answers the password
+    /// step with a CAPTCHA challenge. The SDK shows the challenge page in a browser and sends the step again, so the
+    /// app only sees the password step succeed, or fail with ``EmbeddedAuthErrorReason/captchaCancelled`` or
+    /// ``EmbeddedAuthErrorReason/captchaFailed``.
+    func startEmbeddedFlow(signingUp: Bool = false, usingPasskey: Bool = false, botDetectionMock: Bool = false) async {
         isLoading = true
         // A cancelled poll may still have a request in flight that mutates the SDK's session,
         // so wait for it to finish before starting a new flow.
@@ -106,9 +143,10 @@ final class ContentViewModel: ObservableObject {
         prefersPasskey = usingPasskey && !signingUp
         passkeySignupRequested = usingPasskey && signingUp
         embeddedAuthUIState = .initial
+        embeddedAuthClient = botDetectionMock ? makeBotDetectionClient() : defaultEmbeddedAuthClient
         do {
-            _ = try await embeddedAuthClient.authorize(connection: connection,
-                                                       capabilities: capabilities(signingUp: signingUp),
+            _ = try await embeddedAuthClient.authorize(connection: botDetectionMock ? "mock-connection" : connection,
+                                                       capabilities: capabilities(signingUp: signingUp, botDetectionMock: botDetectionMock),
                                                        scope: "openid profile email offline_access",
                                                        audience: nil).start()
         } catch let error as EmbeddedAuthError {
@@ -137,9 +175,19 @@ final class ContentViewModel: ObservableObject {
     /// Both advertise MFA enrollment, so a tenant that requires a second factor can have the user set one up before the
     /// sign-in finishes, including right after signing up. Sign-up adds the push, recovery code and OTP steps that
     /// enrollment ends with.
-    private func capabilities(signingUp: Bool) -> [EmbeddedCapability] {
+    private func capabilities(signingUp: Bool, botDetectionMock: Bool = false) -> [EmbeddedCapability] {
         guard signingUp else {
-            return EmbeddedCapability.all.filter { $0 != .signup && $0 != .confirmSignup }
+            #if WEB_AUTH_PLATFORM
+            let withoutCaptcha = botDetectionMock && !advertiseCaptchaCapability
+            #else
+            let withoutCaptcha = false
+            #endif
+            return EmbeddedCapability.all.filter { capability in
+                #if WEB_AUTH_PLATFORM
+                if withoutCaptcha, capability == .verifyCaptcha { return false }
+                #endif
+                return capability != .signup && capability != .confirmSignup
+            }
         }
         return [.signup, .identifyEmail, .identifyPhone, .challengeEmail, .challengePhone, .verifyOTP, .confirmSignup,
                 .enrollTotp, .confirmTotp, .enrollPhone, .enrollPush, .verifyOob, .enrollRecoveryCode, .confirmRecoveryCode]
@@ -163,6 +211,45 @@ final class ContentViewModel: ObservableObject {
         default:
             break
         }
+    }
+
+    /// A client for the mock server of `poc/bot-detection`, which plays a tenant with Bot Detection turned on.
+    private func makeBotDetectionClient() -> EmbeddedAuth {
+        let server = botDetectionServerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let callback = URL(string: captchaCallbackURL.trimmingCharacters(in: .whitespacesAndNewlines))
+            .flatMap { $0.scheme == nil ? nil : $0 }
+        #if os(iOS)
+        let browser: EmbeddedCaptchaBrowser = captchaBrowserChoice == .safariViewController ? .safariViewController : .webAuthenticationSession
+        return Auth0.embeddedAuth(clientId: "bot-detection-mock-client", domain: server, captchaBrowser: browser,
+                                  captchaCallbackURL: callback).logging(enabled: true)
+        #else
+        return Auth0.embeddedAuth(clientId: "bot-detection-mock-client", domain: server,
+                                  captchaCallbackURL: callback).logging(enabled: true)
+        #endif
+    }
+
+    private static var didRunBotDetectionAutorun = false
+
+    /// Runs the bot detection flow without taps when the app was launched with `BOT_DETECTION_AUTORUN=1`, so a scripted
+    /// run can drive it on a simulator. `BOT_DETECTION_URL`, `BOT_DETECTION_EMAIL` and `BOT_DETECTION_PASSWORD` override
+    /// the defaults, `BOT_DETECTION_BROWSER=safari` picks the SFSafariViewController and `BOT_DETECTION_CALLBACK` sets the
+    /// callback URL. Does nothing otherwise.
+    func runBotDetectionAutorunIfRequested() async {
+        let environment = ProcessInfo.processInfo.environment
+        // Once per launch: a full-screen browser makes this screen disappear and appear again, which would start it again.
+        guard environment["BOT_DETECTION_AUTORUN"] == "1", !Self.didRunBotDetectionAutorun else { return }
+        Self.didRunBotDetectionAutorun = true
+        if let server = environment["BOT_DETECTION_URL"] { botDetectionServerURL = server }
+        if let callback = environment["BOT_DETECTION_CALLBACK"] { captchaCallbackURL = callback }
+        #if os(iOS)
+        if let browser = environment["BOT_DETECTION_BROWSER"] {
+            captchaBrowserChoice = browser == "safari" ? .safariViewController : .webAuthenticationSession
+        }
+        #endif
+        email = environment["BOT_DETECTION_EMAIL"] ?? "user@example.com"
+        await startEmbeddedFlow(botDetectionMock: true)
+        guard case .verifyPassword = embeddedAuthUIState else { return }
+        await submitPassword(environment["BOT_DETECTION_PASSWORD"] ?? "hunter2")
     }
 
     #if WEB_AUTH_PLATFORM
@@ -1032,6 +1119,17 @@ private extension ContentViewModel {
         if case .invalidInput(let message) = error.reason {
             attemptError = message
             return
+        }
+        // The challenge was not solved: the step was not sent and the SDK kept the session, so stay on the screen.
+        switch error.reason {
+        case .captchaCancelled:
+            attemptError = "The CAPTCHA was cancelled. Submit again to get it again."
+            return
+        case .captchaFailed:
+            attemptError = "The CAPTCHA was not solved. Submit again to get it again."
+            return
+        default:
+            break
         }
         guard case .insufficientAuthorization(let reason, let nextActions) = error.reason else {
             fail(with: error)

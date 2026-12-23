@@ -93,6 +93,8 @@ struct ContentView: View {
                     .disabled(viewModel.isLoading)
                     #endif
 
+                    botDetectionSection
+
                 case .identifyEmail:
                     TextField(viewModel.isOptional(.email) ? "Email (optional)" : "Email", text: $viewModel.email)
                         #if !os(macOS)
@@ -562,7 +564,58 @@ struct ContentView: View {
             }
             .padding()
         }
+        .task { await viewModel.runBotDetectionAutorunIfRequested() }
         .onDisappear { viewModel.cancelPolling() }
+    }
+
+    /// Bot detection proof of concept: runs the flow against the mock server of `poc/bot-detection`, which answers the
+    /// password step with a CAPTCHA challenge. The SDK shows the challenge page in a browser from inside the app, and
+    /// sends the step again once the page is solved.
+    @ViewBuilder
+    private var botDetectionSection: some View {
+        Divider()
+        Text("Bot detection (mock server)")
+            .font(.headline)
+        Text("Enter an email above, press the button, then enter any password. The mock server asks for a CAPTCHA before it accepts it.")
+            .font(.caption)
+            .foregroundColor(.secondary)
+        TextField("Mock server URL", text: $viewModel.botDetectionServerURL)
+            #if !os(macOS)
+            .keyboardType(.URL)
+            .autocapitalization(.none)
+            #endif
+            .disableAutocorrection(true)
+            #if !os(tvOS)
+            .textFieldStyle(.roundedBorder)
+            #endif
+        TextField("Callback URL (empty: <bundle id>://…)", text: $viewModel.captchaCallbackURL)
+            #if !os(macOS)
+            .keyboardType(.URL)
+            .autocapitalization(.none)
+            #endif
+            .disableAutocorrection(true)
+            #if !os(tvOS)
+            .textFieldStyle(.roundedBorder)
+            #endif
+        #if os(iOS)
+        Picker("Browser", selection: $viewModel.captchaBrowserChoice) {
+            ForEach(ContentViewModel.CaptchaBrowserChoice.allCases) { choice in
+                Text(choice.rawValue).tag(choice)
+            }
+        }
+        .pickerStyle(.menu)
+        #endif
+        #if WEB_AUTH_PLATFORM
+        Toggle("Advertise the CAPTCHA capability", isOn: $viewModel.advertiseCaptchaCapability)
+            .font(.caption)
+        #endif
+        Button {
+            Task { await viewModel.startEmbeddedFlow(botDetectionMock: true) }
+        } label: {
+            Text("Login with Bot Detection (mock)")
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(viewModel.isLoading)
     }
 
     /// The password rules to show next to the field. They are advisory: the server decides whether a password is accepted.
