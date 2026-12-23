@@ -25,13 +25,27 @@ Auth0
 
 ### Automatic Token Redaction
 
-**Security First**: Auth0.swift automatically redacts sensitive information from logs to protect user credentials. The following fields are redacted when logging HTTP responses:
+**Security First**: The default logger redacts sensitive values to protect user credentials. It redacts the fields below in JSON request and response bodies, at any nesting depth, and the values of the `Authorization` and `DPoP` request headers. Custom loggers receive requests and responses unredacted.
 
 - `access_token`
 - `refresh_token`
 - `id_token`
+- `token`
+- `subject_token`
+- `mfa_token`
+- `password`
+- `client_secret`
+- `code_verifier`
+- `otp`
+- `oob_code`
+- `binding_code`
+- `auth_session`
+- `recovery_code`
+- `signature`
+- `jwk`
+- `device_identifier`
 
-Redacted tokens appear as `"redacted"` in the logs, ensuring sensitive data never appears in plain text.
+Redacted values appear as `<REDACTED>` in the logs.
 
 ### Logging Output
 
@@ -63,9 +77,9 @@ Cache-Control: no-cache
 Connection: keep-alive
 
 {
-  "access_token": "redacted",
-  "refresh_token": "redacted",
-  "id_token": "redacted",
+  "access_token": "<REDACTED>",
+  "refresh_token": "<REDACTED>",
+  "id_token": "<REDACTED>",
   "token_type": "Bearer",
   "expires_in": 86400
 }
