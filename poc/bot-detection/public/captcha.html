@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot detection challenge (mock)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 24px; line-height: 1.45; }
+    main { max-width: 420px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; background: #eb5424; color: #fff; }
+    .box { border: 1px solid rgba(128,128,128,.4); border-radius: 12px; padding: 16px; margin: 20px 0; }
+    .box p { margin: 0 0 12px; }
+    dl { margin: 0; font-size: 13px; }
+    dt { font-weight: 600; margin-top: 8px; }
+    dd { margin: 2px 0 0; word-break: break-all; font-family: ui-monospace, Menlo, monospace; }
+    button { font: inherit; font-size: 17px; width: 100%; padding: 14px; border-radius: 12px; border: 0; cursor: pointer; margin-top: 12px; }
+    #solve { background: #0a7d36; color: #fff; font-weight: 600; }
+    #fail { background: transparent; color: #c0392b; border: 1px solid #c0392b; }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="tag">Mock</span>
+    <h1>Are you a robot?</h1>
+    <p>This stands in for the CAPTCHA page of Auth0 Bot Detection. Pressing the button sends the browser to the callback URL below, with <code>result=success</code> added.</p>
+
+    <div class="box">
+      <!-- No action: the form posts to this page's own address, query string included, like the real challenge page. -->
+      <form method="post">
+        <p>Press the button to solve the challenge.</p>
+        <button id="solve" type="submit" name="outcome" value="success">I am not a robot</button>
+        <button id="fail" type="submit" name="outcome" value="failed">Simulate a failed challenge</button>
+      </form>
+    </div>
+
+    <dl>
+      <dt>challenge_id</dt><dd>{{challenge_id}}</dd>
+      <dt>callback_url</dt><dd>{{callback_url}}</dd>
+    </dl>
+  </main>
+  <script>
+    // Only when the server runs with --auto-solve-ms: press a button for the tester, so a run needs no taps.
+    var autoSolveMs = {{auto_solve_ms}};
+    var autoOutcome = "{{auto_outcome}}";
+    if (autoSolveMs > 0) {
+      setTimeout(function () { document.getElementById(autoOutcome === "failed" ? "fail" : "solve").click(); }, autoSolveMs);
+    }
+  </script>
+</body>
+</html>
