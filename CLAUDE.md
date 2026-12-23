@@ -31,6 +31,7 @@ Auth0.swift/
 │   ├── MFA/
 │   └── MyAccount/
 ├── Documentation.docc/             # DocC documentation bundle
+├── skills/                         # Agent skills, one folder per feature (e.g. mfa, organizations), each with a SKILL.md
 ├── App/                            # Demo application (uses Auth0.plist config)
 ├── fastlane/                       # Release automation (Fastfile)
 ├── .github/
@@ -58,6 +59,7 @@ Auth0.swift/
 - Run `swiftlint lint` and resolve all warnings before submitting.
 - Stub all network interactions in tests: `StubURLProtocol` / `NetworkStub` in Quick specs, a `URLProtocol` mock on an ephemeral `URLSession` in Swift Testing suites (see `Auth0Tests/MFA/MockURLProtocol.swift`).
 - Update `README.md` and the relevant files under `examples/` in the same PR when changing the public API, configuration options, or supported integration patterns; for a new integration pattern, also link the new example from the `EXAMPLES.md` index.
+- Update the matching `skills/<feature>/SKILL.md` in the same PR when a change alters how a feature that has a skill behaves or is used (API, options, defaults, errors, minimum version) — see [references/docs-update.md](references/docs-update.md)
 - When adding a **new outbound request path to Auth0**, route it through the existing `Auth0/Auth0ClientInfo.swift` mechanism so it carries the `Auth0-Client` header — don't hand-roll a separate client — and preserve the `tracking(enabled:)` opt-out.
 
 ### ⚠️ Ask First
@@ -135,6 +137,6 @@ See [references/pitfalls.md](references/pitfalls.md) for the full list (missing 
 
 ## Docs Update Rules
 
-> Treat documentation as a first-class deliverable. A PR that adds or changes public API, configuration, or integration patterns is **not complete** until the relevant docs are updated in the same PR — see the Always Do rule above.
+> Treat documentation as a first-class deliverable. A PR that adds or changes public API, configuration, integration patterns, or the behaviour of a feature that has a skill is **not complete** until the relevant docs, including `skills/`, are updated in the same PR — see the Always Do rule above.
 
-See [references/docs-update.md](references/docs-update.md) for the tracked-docs inventory (`README.md`, `EXAMPLES.md` + `examples/`) and the full code-to-docs mapping table. Read before closing out a PR that touches public API.
+See [references/docs-update.md](references/docs-update.md) for the tracked-docs inventory (`README.md`, `EXAMPLES.md` + `examples/`, `skills/`) and the full code-to-docs mapping table. Read before closing out a PR that touches public API or a feature that has a skill.
