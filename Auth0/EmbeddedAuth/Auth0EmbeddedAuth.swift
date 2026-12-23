@@ -40,6 +40,17 @@ final class Auth0EmbeddedAuth: EmbeddedAuth, @unchecked Sendable {
     ///   will clear the state, session and verifier, and undo whatever the new `authorize()` established.
     var transactionState: EmbeddedAuthState?
 
+    /// Shows the page of a bot detection (CAPTCHA) challenge. When it is `nil` the SDK can't show one, and the challenge
+    /// reaches the app as an unknown step.
+    var captchaPresenter: (any EmbeddedCaptchaPresenter)? = Auth0EmbeddedAuth.defaultCaptchaPresenter
+
+    /// The URL the challenge page redirects to when it is done, when the app doesn't use the default one.
+    ///
+    /// The server only redirects to a callback it knows (the application's allowed callback URLs). For any other it shows
+    /// an error page that never redirects, and a browser session can't tell that apart from the user taking their time:
+    /// the user closes it, and the step fails with ``EmbeddedAuthErrorReason/captchaCancelled``.
+    var captchaCallbackURL: URL?
+
     init(clientId: String,
          url: URL,
          session: URLSession = .shared,

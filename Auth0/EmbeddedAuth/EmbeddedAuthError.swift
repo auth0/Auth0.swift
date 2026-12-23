@@ -196,6 +196,10 @@ public extension EmbeddedAuthError {
             return .noActiveSession
         case (0, "invalid_input", let message):
             return .invalidInput(message ?? "")
+        case (0, "captcha_cancelled", _):
+            return .captchaCancelled
+        case (0, "captcha_failed", _):
+            return .captchaFailed
         case (_, "invalid_request", _):
             return .invalidRequest
         default:
@@ -292,6 +296,10 @@ private extension EmbeddedAuthError {
                                    appName: entry["app_name"] as? String)
             case .enrollRecoveryCode:
                 return .enrollRecoveryCode
+            case .verifyCaptcha:
+                // The SDK shows this challenge itself. It only reaches the app when the SDK can't show it, so the app
+                // sees an action it has no screen for.
+                return .unknown(rawAction: actionString)
             #if PASSKEYS_PLATFORM
             case .verifyPasskey:
                 guard let json = entry["authn_params_public_key"] as? [String: Any],

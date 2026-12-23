@@ -5,7 +5,8 @@ import Foundation
 /// Branch on ``EmbeddedAuthError/reason`` with an exhaustive `switch` to handle each case.
 /// Only ``insufficientAuthorization(reason:nextActions:)`` is non-terminal; all other cases
 /// mean the flow has ended and a new ``EmbeddedAuth/authorize(connection:)`` call is required
-/// (except ``network`` and ``invalidInput(_:)``, where the same step can be tried again).
+/// (except ``network``, ``invalidInput(_:)``, ``captchaCancelled`` and ``captchaFailed``, where the same step can be
+/// tried again).
 ///
 public enum EmbeddedAuthErrorReason: Sendable {
 
@@ -115,6 +116,23 @@ public enum EmbeddedAuthErrorReason: Sendable {
     /// The associated message says what to fix, for example a passkey without a user handle (only discoverable
     /// passkeys are supported). It never contains passkey data. Fix the input and call the same step again.
     case invalidInput(String)
+
+    /// The user closed the browser that showed the bot detection (CAPTCHA) challenge, so the step was not sent.
+    ///
+    /// The SDK keeps the session of the challenge, so the flow is still open, and the server still waits for the
+    /// challenge. Send the same step again to ask for the challenge again, or let the user leave. The design of the
+    /// server doesn't say what it answers to another step while a challenge is pending, so check that before relying
+    /// on the retry. The error is also raised when the page never redirected, for example because the callback URL isn't
+    /// one of the application's allowed callback URLs. Nothing in the error is secret.
+    case captchaCancelled
+
+    /// The bot detection (CAPTCHA) challenge was not solved, so the step was not sent.
+    ///
+    /// The page reported something other than success, the link it came with was not on the tenant's domain, or the
+    /// server asked for more challenges than the SDK shows for one step. The SDK keeps the session of the challenge,
+    /// so the flow is still open: send the same step again to ask for the challenge again, or let the user leave. See
+    /// ``captchaCancelled`` about what the server does with that.
+    case captchaFailed
 
     /// An error this SDK version does not classify.
     ///

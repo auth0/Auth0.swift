@@ -179,16 +179,29 @@ public func mfa(session: URLSession = .shared,
 
  - Parameters:
    - clientId: Client ID of your Auth0 application.
-   - domain:   Domain of your Auth0 account, for example `samples.us.auth0.com`.
+   - domain:   Domain of your Auth0 account, for example `samples.us.auth0.com`. While developing, a mock server on the
+               local network can be given with its `http://` address, for example `http://localhost:8787`.
    - session:  `URLSession` instance used for networking. Defaults to `URLSession.shared`.
+   - captchaBrowser: The browser that shows the page of a bot detection (CAPTCHA) challenge. Defaults to
+               ``EmbeddedCaptchaBrowser/webAuthenticationSession``.
+   - captchaCallbackURL: The URL the challenge page redirects to when it is done. Defaults to
+               `{bundle id}://{domain}/ios/{bundle id}/callback`. With the web authentication session it can be any custom
+               scheme or, on iOS 17.4 and later, an `https` Universal Link on a domain associated with the app
+               (`webcredentials`). With the Safari view controller it has to be a custom scheme registered in the app's
+               `Info.plist`. The server only redirects to a URL it knows.
  - Returns: Embedded Login client.
  */
 public func embeddedAuth(clientId: String,
                          domain: String,
-                         session: URLSession = .shared) -> EmbeddedAuth {
-    Auth0EmbeddedAuth(clientId: clientId,
-                      url: .httpsURL(from: domain),
-                      session: session)
+                         session: URLSession = .shared,
+                         captchaBrowser: EmbeddedCaptchaBrowser = .webAuthenticationSession,
+                         captchaCallbackURL: URL? = nil) -> EmbeddedAuth {
+    let client = Auth0EmbeddedAuth(clientId: clientId,
+                                   url: .embeddedAuthURL(from: domain),
+                                   session: session)
+    client.captchaPresenter = Auth0EmbeddedAuth.captchaPresenter(for: captchaBrowser)
+    client.captchaCallbackURL = captchaCallbackURL
+    return client
 }
 
 /**

@@ -704,18 +704,28 @@
 		D45469073F7D51B523BAC17C /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
 		D4546A02306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D4546B02306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546D02306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */; };
+		D4546E02306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */; };
 		D4546C02306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
 		D4546A03306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D4546B03306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546D03306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */; };
+		D4546E03306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */; };
 		D4546C03306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
 		D4546A04306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D4546B04306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546D04306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */; };
+		D4546E04306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */; };
 		D4546C04306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
 		D4546A05306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D4546B05306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546D05306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */; };
+		D4546E05306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */; };
 		D4546C05306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
 		D4546A06306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */; };
 		D4546B06306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */; };
+		D4546D06306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */; };
+		D4546E06306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */; };
 		D4546C06306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */; };
 		D4546EF83C0D6F23B3E8083D /* EmbeddedAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D454628BC45DA7366E615C64 /* EmbeddedAuthState.swift */; };
 		D46390912F18F29100FD84D7 /* RequestValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46390902F18F28700FD84D7 /* RequestValidator.swift */; };
@@ -1312,6 +1322,8 @@
 		D4546442306DEAE1002957D8 /* EmbeddedAuthErrorReason.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthErrorReason.swift; sourceTree = "<group>"; };
 		D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthPasskey.swift; sourceTree = "<group>"; };
 		D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthTotpUri.swift; sourceTree = "<group>"; };
+		D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Auth0EmbeddedAuth+Captcha.swift"; sourceTree = "<group>"; };
+		D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedAuthCaptchaPresenter.swift; sourceTree = "<group>"; };
 		D4546C01306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EmbeddedAuthNextAction+Description.swift"; sourceTree = "<group>"; };
 		D46390902F18F28700FD84D7 /* RequestValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestValidator.swift; sourceTree = "<group>"; };
 		D46D5E032F62B934001ECC7B /* TokenRequestable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenRequestable.swift; sourceTree = "<group>"; };
@@ -2064,6 +2076,8 @@
 				D4546A01306CE4DC002957D8 /* EmbeddedAuthPasskey.swift */,
 				D454629B306CE4DC002957D8 /* EmbeddedAuthSessionValidator.swift */,
 				D4546B01306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift */,
+				D4546D01306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift */,
+				D4546E01306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift */,
 			);
 			path = EmbeddedAuth;
 			sourceTree = "<group>";
@@ -2903,6 +2917,8 @@
 				D45462AE306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A04306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
 				D4546B04306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546D04306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */,
+				D4546E04306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */,
 				D4546C04306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462AF306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462B0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
@@ -3042,6 +3058,8 @@
 				D45462A6306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A03306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
 				D4546B03306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546D03306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */,
+				D4546E03306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */,
 				D4546C03306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462A7306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462A8306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
@@ -3406,6 +3424,8 @@
 				D45462B6306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A05306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
 				D4546B05306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546D05306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */,
+				D4546E05306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */,
 				D4546C05306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462B7306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462B8306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
@@ -3530,6 +3550,8 @@
 				D45462BE306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A06306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
 				D4546B06306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546D06306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */,
+				D4546E06306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */,
 				D4546C06306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D45462BF306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462C0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,
@@ -3750,6 +3772,8 @@
 				D454629E306CE4DC002957D8 /* EmbeddedAuthNextAction.swift in Sources */,
 				D4546A02306CE4DC002957D8 /* EmbeddedAuthPasskey.swift in Sources */,
 				D4546B02306CE4DC002957D8 /* EmbeddedAuthTotpUri.swift in Sources */,
+				D4546D02306CE4DC002957D8 /* Auth0EmbeddedAuth+Captcha.swift in Sources */,
+				D4546E02306CE4DC002957D8 /* EmbeddedAuthCaptchaPresenter.swift in Sources */,
 				D4546C02306CE4DC002957D8 /* EmbeddedAuthNextAction+Description.swift in Sources */,
 				D454629F306CE4DC002957D8 /* EmbeddedAuthError.swift in Sources */,
 				D45462A0306CE4DC002957D8 /* EmbeddedAuth.swift in Sources */,

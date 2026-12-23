@@ -10,7 +10,9 @@ struct SensitiveDataRedactor {
         "password", "mfa_token", "oob_code", "binding_code",
         "code_verifier", "subject_token", "verification",
         "authn_response", "challenge", "passkey", "uri",
-        "custom_fields", "custom_error_code", "custom_error_message"
+        "custom_fields", "custom_error_code", "custom_error_message",
+        // The link to the page of a bot detection challenge identifies the challenge of the session.
+        "href"
     ]
 
     /// Keys that are redacted only inside an object under a given key, because the same name is harmless elsewhere.

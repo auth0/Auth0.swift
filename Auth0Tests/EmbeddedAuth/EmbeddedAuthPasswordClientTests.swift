@@ -170,6 +170,10 @@ struct EmbeddedAuthPasswordClientTests {
         #expect(actions.count == Set(actions).count)
         // Passkey exists only where the platform supports it, and is advertised only on a recent enough OS.
         var expected = Set(EmbeddedAction.allCases)
+        #if !WEB_AUTH_PLATFORM
+        // The bot detection challenge is advertised only where the SDK can open a browser.
+        expected.remove(.verifyCaptcha)
+        #endif
         #if PASSKEYS_PLATFORM
         expected.remove(.verifyPasskey)
         if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) { expected.insert(.verifyPasskey) }

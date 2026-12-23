@@ -373,6 +373,11 @@ enum EmbeddedAction: String, Sendable, CaseIterable {
     /// Ask the server for a recovery code.
     case enrollRecoveryCode = "action:enroll:recovery-code:v1"
 
+    /// Tell the server that the bot detection (CAPTCHA) challenge was solved in the browser.
+    ///
+    /// The SDK handles this step itself: it is never offered to the app as a ``NextAction``.
+    case verifyCaptcha = "action:verify:captcha:v1"
+
     #if PASSKEYS_PLATFORM
     /// Submit a passkey assertion to sign the user in.
     case verifyPasskey = "action:verify:passkey:v1"

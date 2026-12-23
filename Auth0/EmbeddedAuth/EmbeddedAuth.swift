@@ -447,6 +447,19 @@ public enum EmbeddedCapability: Sendable, Equatable {
     /// SDK can ask the server for a recovery code.
     case enrollRecoveryCode
 
+    #if WEB_AUTH_PLATFORM
+    /// SDK can show the bot detection (CAPTCHA) challenge in a browser.
+    ///
+    /// Advertise it so a tenant with Bot Detection turned on lets the flow through: the server answers a flagged step
+    /// with a link to a web page, and the SDK shows it in an `ASWebAuthenticationSession`, tells the server it was
+    /// solved, and sends the step again. Without it, such a tenant refuses the first request of the flow with
+    /// ``EmbeddedAuthErrorReason/noNextSteps``.
+    ///
+    /// This case only exists where the SDK can open a browser: iOS, macOS, Mac Catalyst and visionOS. It is included in
+    /// ``all``.
+    case verifyCaptcha
+    #endif
+
     #if PASSKEYS_PLATFORM
     /// SDK can verify a passkey.
     ///
@@ -470,6 +483,9 @@ public enum EmbeddedCapability: Sendable, Equatable {
             .signup, .confirmSignup,
             .enrollTotp, .confirmTotp, .enrollPhone, .enrollPush, .enrollRecoveryCode
         ]
+        #if WEB_AUTH_PLATFORM
+        capabilities.append(.verifyCaptcha)
+        #endif
         #if PASSKEYS_PLATFORM
         if #available(iOS 16.6, macOS 13.5, visionOS 1.0, *) {
             capabilities.append(.verifyPasskey)
@@ -498,6 +514,9 @@ public enum EmbeddedCapability: Sendable, Equatable {
         case .enrollPhone:         return .enrollPhone
         case .enrollPush:          return .enrollPush
         case .enrollRecoveryCode:  return .enrollRecoveryCode
+        #if WEB_AUTH_PLATFORM
+        case .verifyCaptcha:       return .verifyCaptcha
+        #endif
         #if PASSKEYS_PLATFORM
         case .verifyPasskey:       return .verifyPasskey
         #endif
