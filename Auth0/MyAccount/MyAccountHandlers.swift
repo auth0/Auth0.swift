@@ -79,6 +79,28 @@ func getFactorsDecodable(from result: Result<ResponseValue, MyAccountError>,
     }
 }
 
+#if WEB_AUTH_PLATFORM
+// The list comes wrapped in an object: `{"keys": [...]}`.
+private struct ConsentSigningKeys: Decodable {
+    let keys: [RegisteredConsentSigningKey]
+}
+
+func getConsentSigningKeysDecodable(from result: Result<ResponseValue, MyAccountError>,
+                                    callback: @Sendable (Result<[RegisteredConsentSigningKey], MyAccountError>) -> Void) {
+    do {
+        let response = try result.get()
+        if let data = response.data {
+            callback(.success(try JSONDecoder().decode(ConsentSigningKeys.self, from: data).keys))
+        } else {
+            callback(.failure(MyAccountError(from: response)))
+        }
+    } catch let error as MyAccountError {
+        callback(.failure(error))
+    } catch {
+        callback(.failure(MyAccountError(cause: error)))
+    }
+}
+#endif
 
 extension CodingUserInfoKey {
 

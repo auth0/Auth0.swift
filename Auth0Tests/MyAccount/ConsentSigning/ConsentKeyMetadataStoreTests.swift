@@ -3,6 +3,20 @@ import Testing
 import Foundation
 @testable import Auth0
 
+// Fails every write of a label entry. Index writes succeed.
+private final class EntryWriteFailingStorage: ConsentMetadataStorage, @unchecked Sendable {
+    let base = InMemoryMetadataStorage()
+
+    func value(forKey key: String) throws -> String? { try base.value(forKey: key) }
+
+    func setValue(_ value: String, forKey key: String) throws {
+        if key.hasPrefix("label:") { throw URLError(.cannotWriteToFile) }
+        try base.setValue(value, forKey: key)
+    }
+
+    func removeValue(forKey key: String) throws { try base.removeValue(forKey: key) }
+}
+
 struct ConsentKeyMetadataStoreTests {
 
     private let storage = InMemoryMetadataStorage()
@@ -35,6 +49,40 @@ struct ConsentKeyMetadataStoreTests {
         try store.save(metadata, forLabel: "a")
         #expect(storage.keys == ["label:a", "kid:csk_1"])
         #expect(try store.label(forKid: "csk_1") == "a")
+    }
+
+    @Test func failedEntryWriteLeavesNoEntry() throws {
+        let failing = EntryWriteFailingStorage()
+        let store = ConsentKeyMetadataStore(storage: failing)
+
+        #expect(throws: ConsentSigningError.self) { try store.save(metadata, forLabel: "a") }
+        #expect(try store.metadata(forLabel: "a") == nil)
+    }
+
+    @Test func overwritingWithANewKidRemovesTheOldIndex() throws {
+        try store.save(metadata, forLabel: "a")
+        let newer = ConsentKeyMetadataStore.Metadata(kid: "csk_2", domain: "d", sub: "s", thumbprint: "t", expiresAt: nil)
+        try store.save(newer, forLabel: "a")
+        #expect(storage.keys == ["label:a", "kid:csk_2"])
+        #expect(try store.label(forKid: "csk_1") == nil)
+        #expect(try store.label(forKid: "csk_2") == "a")
+    }
+
+    @Test func overwritingWithTheSameKidKeepsTheIndex() throws {
+        try store.save(metadata, forLabel: "a")
+        try store.save(metadata, forLabel: "a")
+        #expect(storage.keys == ["label:a", "kid:csk_1"])
+    }
+
+    @Test func expiryIsInclusiveAndOptional() {
+        let now = Date(timeIntervalSince1970: 1000)
+        func value(_ expiresAt: Date?) -> ConsentKeyMetadataStore.Metadata {
+            .init(kid: "k", domain: "d", sub: "s", thumbprint: "t", expiresAt: expiresAt)
+        }
+        #expect(!value(nil).isExpired(at: now))
+        #expect(!value(Date(timeIntervalSince1970: 1001)).isExpired(at: now))
+        #expect(value(Date(timeIntervalSince1970: 1000)).isExpired(at: now))
+        #expect(value(Date(timeIntervalSince1970: 999)).isExpired(at: now))
     }
 
     @Test func deleteRemovesEntryAndIndex() throws {
