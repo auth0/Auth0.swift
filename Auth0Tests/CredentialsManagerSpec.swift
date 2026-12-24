@@ -1771,6 +1771,26 @@ class CredentialsManagerSpec: QuickSpec {
                     }
                 }
                 
+                it("should retry on secure connection failed error") {
+                    var attemptCount = 0
+                    NetworkStub.addStub(condition: { $0.isToken(Domain) && $0.hasAtLeast(["refresh_token": RefreshToken]) }) { request in
+                        attemptCount += 1
+                        if attemptCount == 1 {
+                            return networkErrorResponse(code: .secureConnectionFailed)(request)
+                        } else {
+                            return authResponse(accessToken: NewAccessToken, idToken: NewIdToken, refreshToken: NewRefreshToken, expiresAt: ExpiresIn)(request)
+                        }
+                    }
+                    
+                    waitUntil(timeout: .seconds(5)) { done in
+                        credentialsManagerWithRetry.credentials { result in
+                            expect(result).to(haveCredentials(NewAccessToken, NewIdToken, NewRefreshToken))
+                            expect(attemptCount) == 2
+                            done()
+                        }
+                    }
+                }
+                
                 it("should retry on not connected to internet error") {
                     var attemptCount = 0
                     NetworkStub.addStub(condition: { $0.isToken(Domain) && $0.hasAtLeast(["refresh_token": RefreshToken]) }) { request in

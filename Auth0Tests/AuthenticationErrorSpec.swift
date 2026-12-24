@@ -485,6 +485,27 @@ class AuthenticationErrorSpec: QuickSpec {
                 }
             }
 
+            it("should detect a failed TLS handshake as a retryable network error") {
+                let error = AuthenticationError(cause: URLError(.secureConnectionFailed))
+                expect(error.isNetworkError) == true
+                expect(error.isRetryable) == true
+            }
+
+            it("should not be retryable for certificate and transport security failures") {
+                let codes: [URLError.Code] = [
+                    .serverCertificateUntrusted,
+                    .serverCertificateHasBadDate,
+                    .serverCertificateHasUnknownRoot,
+                    .serverCertificateNotYetValid,
+                    .clientCertificateRejected,
+                    .clientCertificateRequired,
+                    .appTransportSecurityRequiresSecureConnection
+                ]
+                for code in codes {
+                    expect(AuthenticationError(cause: URLError(code)).isRetryable) == false
+                }
+            }
+
             it("should be retryable for rate limiting") {
                 expect(AuthenticationError(info: [:], statusCode: 429).isRetryable) == true
             }
