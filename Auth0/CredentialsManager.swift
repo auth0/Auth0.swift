@@ -777,6 +777,20 @@ public struct CredentialsManager: Sendable {
         } else if let currentThumbprint {
             _ = self.storage.setEntry(Data(currentThumbprint.utf8), forKey: dpopThumbprintKey)
         }
+
+        // The key pair can be in the Keychain, with a matching thumbprint, and still be unusable: the Secure Enclave
+        // rejects every signing operation with a key it has invalidated, so every renewal would fail the same way.
+        // The unusable key pair is removed too, otherwise the next login would try to use it again.
+        do throws(DPoPError) {
+            try dpop.verifySigning()
+        } catch where error.isKeyInvalidated {
+            _ = self.clear()
+            try? dpop.removeKeypair()
+            return CredentialsManagerError.dpopKeyMissing
+        } catch {
+            // Any other signing failure might be temporary, so the stored state is left as it is
+        }
+
         return nil
     }
 

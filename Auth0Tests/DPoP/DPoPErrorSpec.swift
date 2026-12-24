@@ -145,6 +145,43 @@ class DPoPErrorSpec: QuickSpec {
 
         }
 
+        describe("key invalidation") {
+
+            func signingError(domain: String = "CryptoTokenKit", code: Int) -> DPoPError {
+                return DPoPError(code: .cryptoKitOperationFailed("foo"), cause: NSError(domain: domain, code: code))
+            }
+
+            it("should be invalidated when the Secure Enclave reports corrupted data") {
+                expect(signingError(code: -3).isKeyInvalidated) == true
+            }
+
+            it("should be invalidated when the Secure Enclave reports an invalidated device key") {
+                expect(signingError(code: -10).isKeyInvalidated) == true
+            }
+
+            it("should not be invalidated for another CryptoTokenKit error code") {
+                expect(signingError(code: -2).isKeyInvalidated) == false
+            }
+
+            it("should not be invalidated for the same error code in another domain") {
+                expect(signingError(domain: "com.example", code: -3).isKeyInvalidated) == false
+            }
+
+            it("should not be invalidated without a cause") {
+                let error = DPoPError(code: .cryptoKitOperationFailed("foo"))
+
+                expect(error.isKeyInvalidated) == false
+            }
+
+            it("should not be invalidated when the failure is not a signing failure") {
+                let cause = NSError(domain: "CryptoTokenKit", code: -3)
+                let error = DPoPError(code: .secureEnclaveOperationFailed("foo"), cause: cause)
+
+                expect(error.isKeyInvalidated) == false
+            }
+
+        }
+
     }
 
 }

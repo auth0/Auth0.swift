@@ -75,8 +75,10 @@ public struct CredentialsManagerError: Auth0Error, Sendable {
     /// This error does not include a ``Auth0Error/cause-9wuyi``.
     public static let largeMinTTL: CredentialsManagerError = .init(code: .largeMinTTL(minTTL: 0, lifetime: 0))
 
-    /// The stored credentials are DPoP-bound but the DPoP key pair is no longer available in the Keychain.
-    /// Stored credentials are cleared automatically when this error is returned.
+    /// The stored credentials are DPoP-bound but the DPoP key pair is no longer available in the Keychain, or it can no
+    /// longer be used to sign, for example because the Secure Enclave invalidated it.
+    /// Stored credentials are cleared automatically when this error is returned, and so is the key pair if it can't
+    /// be used to sign.
     /// This error does not include a ``Auth0Error/cause-9wuyi``.
     public static let dpopKeyMissing: CredentialsManagerError = .init(code: .dpopKeyMissing)
 

@@ -32,6 +32,35 @@ private class DPoPSpyStorage: CredentialsStorage {
     }
 }
 
+private final class SpyDPoPKeyStore: DPoPKeyStore, @unchecked Sendable {
+    private let key: DPoPPrivateKey
+    private(set) var clearCount = 0
+
+    init(key: DPoPPrivateKey) {
+        self.key = key
+    }
+
+    func hasPrivateKey() throws(DPoPError) -> Bool {
+        return true
+    }
+
+    func privateKey() throws(DPoPError) -> DPoPPrivateKey {
+        return key
+    }
+
+    func clear() throws(DPoPError) {
+        clearCount += 1
+    }
+}
+
+// Mirrors the error reported when the Secure Enclave can't sign with a key it has invalidated.
+private func cryptoTokenKitError(code: Int) -> NSError {
+    return NSError(domain: "CryptoTokenKit",
+                   code: code,
+                   userInfo: [NSDebugDescriptionErrorKey: "<sepk:p256(d)>: unable to sign digest",
+                              "AKSError": -536363001])
+}
+
 class CredentialsManagerDPoPSpec: QuickSpec {
 
     override class func spec() {
@@ -161,6 +190,104 @@ class CredentialsManagerDPoPSpec: QuickSpec {
                     manager.credentials { result in
                         expect(result).to(haveCredentialsManagerError(.dpopKeyMissing))
                         expect(spyStorage.store["credentials"]).to(beNil())
+                        done()
+                    }
+                }
+            }
+
+        }
+
+        // MARK: - Key pair that can't sign
+
+        describe("key pair that can't sign") {
+
+            func makeManager(keyStore: SpyDPoPKeyStore, withThumbprint: Bool = true) -> CredentialsManager {
+                var auth = Auth0.authentication(clientId: ClientId, domain: Domain)
+                let dpop = DPoP(keyStore: keyStore)
+                auth.dpop = dpop
+                let manager = CredentialsManager(authentication: auth, storage: spyStorage)
+                let dpopCredentials = Credentials(accessToken: AccessToken,
+                                                  tokenType: "DPoP",
+                                                  idToken: IdToken,
+                                                  refreshToken: RefreshToken,
+                                                  expiresIn: Date(timeIntervalSinceNow: -ExpiresIn),
+                                                  scope: Scope)
+                _ = manager.store(credentials: dpopCredentials)
+                if withThumbprint {
+                    spyStorage.store[dpopThumbprintKey] = Data(try! dpop.jkt().utf8)
+                } else {
+                    spyStorage.store.removeValue(forKey: dpopThumbprintKey)
+                }
+                return manager
+            }
+
+            func expectCleared<T>(_ result: CredentialsManagerResult<T>, keyStore: SpyDPoPKeyStore) {
+                expect(result).to(haveCredentialsManagerError(.dpopKeyMissing))
+                expect(spyStorage.store["credentials"]).to(beNil())
+                expect(spyStorage.store[dpopThumbprintKey]).to(beNil())
+                expect(keyStore.clearCount) == 1
+            }
+
+            for code in [-3, -10] {
+                it("should return dpopKeyMissing and clear credentials and key pair when signing fails with CryptoTokenKit code \(code)") {
+                    let keyStore = SpyDPoPKeyStore(key: MockDPoPPrivateKey(failingWith: cryptoTokenKitError(code: code)))
+                    let manager = makeManager(keyStore: keyStore)
+                    waitUntil(timeout: Timeout) { done in
+                        manager.credentials { result in
+                            expectCleared(result, keyStore: keyStore)
+                            done()
+                        }
+                    }
+                }
+            }
+
+            it("should return dpopKeyMissing and clear credentials and key pair when no thumbprint is stored") {
+                let keyStore = SpyDPoPKeyStore(key: MockDPoPPrivateKey(failingWith: cryptoTokenKitError(code: -10)))
+                let manager = makeManager(keyStore: keyStore, withThumbprint: false)
+                waitUntil(timeout: Timeout) { done in
+                    manager.credentials { result in
+                        expectCleared(result, keyStore: keyStore)
+                        done()
+                    }
+                }
+            }
+
+            it("should return dpopKeyMissing and clear credentials and key pair when requesting SSO credentials") {
+                let keyStore = SpyDPoPKeyStore(key: MockDPoPPrivateKey(failingWith: cryptoTokenKitError(code: -10)))
+                let manager = makeManager(keyStore: keyStore)
+                waitUntil(timeout: Timeout) { done in
+                    manager.ssoCredentials { result in
+                        expectCleared(result, keyStore: keyStore)
+                        done()
+                    }
+                }
+            }
+
+            it("should return dpopKeyMissing and clear credentials and key pair when requesting API credentials") {
+                let keyStore = SpyDPoPKeyStore(key: MockDPoPPrivateKey(failingWith: cryptoTokenKitError(code: -10)))
+                let manager = makeManager(keyStore: keyStore)
+                waitUntil(timeout: Timeout) { done in
+                    manager.apiCredentials(forAudience: "https://example.com/api") { result in
+                        expectCleared(result, keyStore: keyStore)
+                        done()
+                    }
+                }
+            }
+
+            it("should keep credentials and key pair when signing fails for another reason") {
+                // TKErrorCodeCommunicationError is not a sign that the key is gone for good
+                let keyStore = SpyDPoPKeyStore(key: MockDPoPPrivateKey(failingWith: cryptoTokenKitError(code: -2)))
+                let manager = makeManager(keyStore: keyStore)
+                waitUntil(timeout: Timeout) { done in
+                    manager.credentials { result in
+                        guard case .failure(let error) = result else {
+                            fail("Expected the renewal to fail")
+                            return done()
+                        }
+                        expect(CredentialsManagerError.renewFailed ~= error).to(beTrue())
+                        expect(spyStorage.store["credentials"]).toNot(beNil())
+                        expect(spyStorage.store[dpopThumbprintKey]).toNot(beNil())
+                        expect(keyStore.clearCount) == 0
                         done()
                     }
                 }

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Represents an error during a DPoP operation.
 ///
 /// This error type encapsulates various issues that can occur while performing DPoP-related operations, such as key
@@ -67,6 +69,20 @@ extension DPoPError {
         case .other: return "An unexpected error occurred."
         case .unknown(let message): return message
         }
+    }
+
+    /// Whether the error reports that the Secure Enclave won't sign with the private key anymore.
+    ///
+    /// The Secure Enclave reports it with a `CryptoTokenKit` error: `TKErrorCodeCorruptedData` (`-3`), or
+    /// `TKErrorCodeInvalidatedDeviceKey` (`-10`), which is what iOS 27 reports for the same condition.
+    /// The raw values are used because the second one is not available in older SDKs.
+    /// Any other signing failure might be temporary.
+    var isKeyInvalidated: Bool {
+        guard case .cryptoKitOperationFailed = self.code, let cause = self.cause.map({ $0 as NSError }) else {
+            return false
+        }
+
+        return cause.domain == "CryptoTokenKit" && [-3, -10].contains(cause.code)
     }
 
 }

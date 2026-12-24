@@ -73,9 +73,16 @@ struct MockDPoPKeyStore: DPoPKeyStore, Sendable {
 struct MockDPoPPrivateKey: DPoPPrivateKey, Sendable {
     private static let privateKey = P256.Signing.PrivateKey()
     private let shouldFail: Bool
+    private let error: Error
 
     init(shouldFail: Bool = false) {
         self.shouldFail = shouldFail
+        self.error = NSError(domain: "com.example", code: 1000)
+    }
+
+    init(failingWith error: Error) {
+        self.shouldFail = true
+        self.error = error
     }
 
     var publicKey: P256.Signing.PublicKey {
@@ -84,7 +91,7 @@ struct MockDPoPPrivateKey: DPoPPrivateKey, Sendable {
 
     func signature(for data: Data) throws -> P256.Signing.ECDSASignature {
         if shouldFail {
-            throw NSError(domain: "com.example", code: 1000)
+            throw error
         }
 
         return try Self.privateKey.signature(for: data)

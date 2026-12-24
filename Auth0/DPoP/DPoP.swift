@@ -158,6 +158,25 @@ public struct DPoP: Sendable {
         return try keyStore.hasPrivateKey()
     }
 
+    /// Signs a throwaway payload to check that the private key can still be used.
+    ///
+    /// The key pair can be in the Keychain, and load without errors, and still be unusable: the Secure Enclave rejects
+    /// every signing operation with a key it has invalidated. Signing is the only way to find out.
+    func verifySigning() throws(DPoPError) {
+        let privateKey = try keyStore.privateKey()
+
+        do {
+            _ = try privateKey.signature(for: Data("dpop".utf8))
+        } catch {
+            let message = "Unable to sign with the private key."
+            throw DPoPError(code: .cryptoKitOperationFailed(message), cause: error)
+        }
+    }
+
+    func removeKeypair() throws(DPoPError) {
+        try keyStore.clear()
+    }
+
     func shouldGenerateProof(for url: URL, parameters: [String: Any]) throws(DPoPError) -> Bool {
         if url.lastPathComponent == "token",
            let grantType = parameters["grant_type"] as? String,

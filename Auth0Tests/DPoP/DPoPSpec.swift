@@ -54,6 +54,50 @@ class DPoPSpec: QuickSpec {
 
             }
 
+            context("signing verification") {
+
+                it("should succeed when the private key can sign") {
+                    dpop = DPoP(keyStore: MockDPoPKeyStore())
+
+                    expect { try dpop.verifySigning() }.toNot(throwError())
+                }
+
+                it("should throw a CryptoKit operation failed error with the cause when the private key can't sign") {
+                    let cause = NSError(domain: "CryptoTokenKit", code: -3)
+                    dpop = DPoP(keyStore: MockDPoPKeyStore(privateKey: MockDPoPPrivateKey(failingWith: cause)))
+
+                    expect { try dpop.verifySigning() }.to(throwError { (error: DPoPError) in
+                        guard case .cryptoKitOperationFailed = error.code else {
+                            return fail("Expected a CryptoKit operation failed error, got \(error.code)")
+                        }
+                        expect(error.cause as NSError?) == cause
+                    })
+                }
+
+                it("should throw an error when the key store throws an error") {
+                    dpop = DPoP(keyStore: MockDPoPKeyStore(failPrivateKey: true))
+
+                    expect { try dpop.verifySigning() }.to(throwError())
+                }
+
+            }
+
+            context("key pair removal") {
+
+                it("should remove the key pair from the key store") {
+                    dpop = DPoP(keyStore: MockDPoPKeyStore())
+
+                    expect { try dpop.removeKeypair() }.toNot(throwError())
+                }
+
+                it("should throw an error when the key store throws an error") {
+                    dpop = DPoP(keyStore: MockDPoPKeyStore(failClear: true))
+
+                    expect { try dpop.removeKeypair() }.to(throwError())
+                }
+
+            }
+
             context("nonce handling") {
 
                 let headersWithNonce = ["DPoP-Nonce": DPoPNonce]

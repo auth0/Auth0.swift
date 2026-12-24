@@ -920,7 +920,7 @@ When using DPoP with the Credentials Manager, additional validation is performed
 
 - **`dpopNotConfigured`**: The stored credentials are DPoP-bound but the `Authentication` client was not configured with DPoP via `.useDPoP()`. Ensure the `Authentication` client used by the `CredentialsManager` has DPoP enabled.
 
-- **`dpopKeyMissing`**: The DPoP key pair is no longer available in the Keychain (e.g., due to app reinstall or Keychain reset). Stored credentials are cleared automatically. The user must log in again.
+- **`dpopKeyMissing`**: The DPoP key pair is no longer available in the Keychain (e.g., due to app reinstall or Keychain reset), or it can no longer be used to sign (e.g., the Secure Enclave invalidated the key, which shows up as `CryptoTokenKit` error `-3` or `-10`). Stored credentials are cleared automatically, and so is the key pair if it can't sign. The user must log in again.
 
 - **`dpopKeyMismatch`**: The current DPoP key pair does not match the one used when the credentials were saved. Stored credentials are cleared automatically. The user must log in again.
 
@@ -937,7 +937,7 @@ credentialsManager.credentials { result in
             // CredentialsManager(authentication: Auth0.authentication().useDPoP())
             break
         case .dpopKeyMissing:
-            // DPoP key was lost. Prompt user to re-authenticate
+            // DPoP key was lost, or can no longer sign. Prompt user to re-authenticate
             break
         case .dpopKeyMismatch:
             // DPoP key exists but doesn't match the one used at login (key rotation). Prompt user to re-authenticate
